@@ -114,8 +114,9 @@ COLLECT_CANDIDATE_MAX_CHARS = int(os.environ.get("COLLECT_CANDIDATE_MAX_CHARS", 
 COLLECT_CANDIDATE_TOP_N = int(os.environ.get("COLLECT_CANDIDATE_TOP_N", "4"))
 COLLECT_MAX_WEB_LINKS = int(os.environ.get("COLLECT_MAX_WEB_LINKS", "3"))
 
-# --- Web fetching mode (D28) ---
-# off   = no linked web pages/images (attachments/Drive/OneDrive/Box still work)
+# --- Web fetching mode (D28, D53) ---
+# off   = no linked web pages/images or direct asset links
+#         (email body images, attachments, Drive/OneDrive/Box still work)
 # known = only the configured known hosts/paths (no unknown-site probe)
 # probe = generic content probe for any public article page (default)
 WEB_FETCH_MODE = os.environ.get("WEB_FETCH_MODE", "probe").strip().lower()
@@ -195,6 +196,14 @@ REPORT_LINK_MAX_PDF_PAGES = int(os.environ.get("REPORT_LINK_MAX_PDF_PAGES", "10"
 ASSET_LINK_MAX_BYTES = int(os.environ.get("ASSET_LINK_MAX_BYTES", str(15 * 1024 * 1024)))
 ASSET_LINK_TIMEOUT = int(os.environ.get("ASSET_LINK_TIMEOUT", "25"))
 ASSET_LINK_MAX_LINKS = int(os.environ.get("ASSET_LINK_MAX_LINKS", "2"))
+
+# --- T-058: complete per-email link/image inventory (scope='all') ---
+# Every link/image occurrence is recorded; these caps only bound a pathological
+# marketing blast. The curated set (scope='picked') is unaffected.
+MAX_ALL_LINKS = int(os.environ.get("MAX_ALL_LINKS", "1000"))
+MAX_ALL_IMAGES = int(os.environ.get("MAX_ALL_IMAGES", "500"))
+COLLECT_ALL_ASSETS = os.environ.get("COLLECT_ALL_ASSETS", "true").lower() == "true"
+COLLECT_IMAGES_DOWNLOAD_ALL = os.environ.get("COLLECT_IMAGES_DOWNLOAD_ALL", "false").lower() == "true"
 
 # --- OneDrive public share links (1drv.ms / onedrive.live.com) ---
 # A browser User-Agent + cookie jar gets a guest FedAuth cookie; listing/download

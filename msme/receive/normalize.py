@@ -40,10 +40,13 @@ Example model:
     }
 """
 import base64
+import hashlib
 import html as _html
 import re
+import urllib.parse
 import urllib.request
 
+from msme import config
 from msme.receive import gmail
 
 
@@ -244,6 +247,337 @@ def _image_urls(html):
     return out
 
 
+# --- T-058: complete link/image inventory (no network, parse only) -----------
+
+_SOCIAL_HOSTS = (
+    "facebook.com", "twitter.com", "x.com", "linkedin.com", "instagram.com",
+    "youtube.com", "tiktok.com", "pinterest.com", "wa.me", "whatsapp.com",
+)
+_IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".heic", ".tiff")
+_DOC_EXT = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx")
+_ASSET_HINTS = ("/download/", "press-kit", "presskit", "media-kit", "mediakit",
+                "media_outreach", "/asset")
+_ARTICLE_HINTS = ("/news/", "/newswire/", "/speech/", "/article", "/press-release",
+                  "/press_release", "/media-release", "/media_release", "/story/",
+                  "/opinion", "/commentary", "/newsroom/")
+_TRACKER_PREFIXES = ("links.", "click.", "track.", "email.", "go.", "mail.", "t.")
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+_PHONE_RE = re.compile(r"(?<![\w/])\+?\d[\d\s()\-]{7,}\d")
+
+
+def _url_parts(url):
+    try:
+        p = urllib.parse.urlparse(url or "")
+        return (p.scheme or "").lower(), (p.hostname or "").lower(), (p.path or ""), p
+    except Exception:
+        return "", "", "", None
+
+
+def _link_type_of(raw):
+    low = (raw or "").strip().lower()
+    if low.startswith("mailto:"):
+        return "mailto"
+    if low.startswith("tel:"):
+        return "tel"
+    if low.startswith(("http://", "https://", "www.")):
+        return "http"
+    if low.startswith(("#", "javascript:", "void")):
+        return "anchor"
+    if _EMAIL_RE.fullmatch((raw or "").strip()):
+        return "email"
+    if _PHONE_RE.fullmatch((raw or "").strip()):
+        return "phone"
+    return "other"
+
+
+def _is_tracker_host(host):
+    host = (host or "").lower()
+    return bool(any(host == h or host.endswith("." + h) for h in _TRACKER_HOSTS)
+                or host.startswith(_TRACKER_PREFIXES))
+
+
+def _link_role(url, anchor=""):
+    """Best-effort role for one link (never used for readiness)."""
+    low = (url or "").lower()
+    hay = low + " " + (anchor or "").lower()
+    scheme, host, path, _ = _url_parts(low)
+    if scheme in ("mailto", "tel") or _link_type_of(url) in ("email", "phone", "anchor"):
+        return "other"
+    if host.endswith("malaysiasme.com.my"):
+        return "internal"
+    if host in ("drive.google.com", "docs.google.com"):
+        return "drive"
+    if "1drv.ms" in host or "onedrive.live.com" in host:
+        return "onedrive"
+    if "box.com" in host:
+        return "box"
+    if any(h in host for h in _SOCIAL_HOSTS):
+        return "social"
+    if any(w in hay for w in ("unsubscribe", "preferences", "opt-out", "optout")):
+        return "unsubscribe"
+    if _is_tracker_host(host):
+        return "tracker"
+    if path.endswith(_IMAGE_EXT):
+        return "image"
+    if path.endswith(_DOC_EXT):
+        return "document"
+    if any(h in hay for h in _ASSET_HINTS):
+        return "asset"
+    if any(h in path for h in _ARTICLE_HINTS) or "news.cision.com" in host or "mynewsdesk.com" in host:
+        return "article"
+    return "web"
+
+
+def _new_link_row(raw, link_type, role, source, anchor="", context="",
+                  final_url="", resolved=False, confidence=0.9):
+    scheme, host, path, _ = _url_parts(final_url or raw)
+    raw_low = (raw or "").lower()
+    raw_host = _url_parts(raw)[1]
+    low = raw_low
+    host_l = host or ""
+    return {
+        "link_type": link_type or "other",
+        "role": role or "other",
+        "raw_url": raw or "",
+        "final_url": final_url or "",
+        "scheme": scheme,
+        "host": host_l,
+        "path": path or "",
+        "anchor_text": (anchor or "")[:300],
+        "context": (context or "")[:300],
+        "source": source or "text",
+        "is_tracker": bool(_is_tracker_host(raw_host or host_l)
+                           or "sendgrid.net/ls/click" in low),
+        "is_social": bool(any(h in host_l or h in raw_host for h in _SOCIAL_HOSTS)),
+        "is_unsubscribe": bool(any(w in low for w in
+                                   ("unsubscribe", "preferences", "opt-out", "optout"))),
+        "is_asset": bool(any(h in low for h in _ASSET_HINTS)
+                         or path.lower().endswith(_IMAGE_EXT + _DOC_EXT)),
+        "resolved": bool(resolved),
+        "confidence": confidence,
+    }
+
+
+def collect_links(model):
+    """Every link occurrence in the email (http, mailto, tel, email, phone, anchor).
+
+    Parsing only: no network. `linkResolutions` (raw -> final) and the decoded
+    tracker target are used when already available from normalize.
+    """
+    html = model.get("bodyHtml", "") or ""
+    text = model.get("bodyText", "") or ""
+    resolutions = model.get("linkResolutions") or {}
+    link_texts = model.get("linkTexts") or {}
+    rows, seen = [], set()
+    try:
+        from msme.receive import placement
+        lmap = placement.link_map(html, text)
+    except Exception:
+        placement, lmap = None, {}
+
+    def add(raw, link_type=None, source="text", anchor="", context="", confidence=0.9):
+        raw = (raw or "").strip().rstrip(".,;:)]}")
+        if not raw:
+            return
+        lt = link_type or _link_type_of(raw)
+        if lt == "other" and len(raw) < 4:
+            return
+        final = resolutions.get(raw, "") or ""
+        if lt == "http" and not final:
+            decoded = _decode_tracking_url(raw)
+            final = decoded or ""
+        resolved = bool(final and final != raw)
+        role = _link_role(final or raw, anchor)
+        key = (lt, raw, role, anchor[:80])
+        if key in seen:
+            return
+        seen.add(key)
+        row = _new_link_row(raw, lt, role, source, anchor, context,
+                            final_url=final, resolved=resolved,
+                            confidence=confidence)
+        if lmap and placement:
+            place = (lmap.get(placement.norm_url(raw))
+                     or lmap.get(placement.norm_url(final)))
+            if not place and source == "decoded":
+                place = placement.resolved()
+            row.update(placement.fields(place))
+        rows.append(row)
+
+    # 1) anchors (href + visible text)
+    for m in re.finditer(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', html, re.I | re.S):
+        href = _html.unescape(m.group(1) or "").strip()
+        anchor = " ".join(re.sub(r"<[^>]+>", " ", m.group(2) or "").split())
+        lt = _link_type_of(href)
+        add(href, lt, "html_href", anchor, href[:300], 0.95)
+
+    # 2) visible URLs in the text and HTML
+    plain = re.sub(r"<[^>]+>", " ", html)
+    for m in re.finditer(r'(?:https?://|www\.)[^\s<>"\']+', text + " " + plain, re.I):
+        raw = m.group(0)
+        if raw.lower().startswith("www."):
+            raw = "https://" + raw
+        ctx = (text or plain)[max(0, m.start() - 60):m.end() + 60]
+        add(raw, "http", "text", "", ctx, 0.8)
+
+    # 3) mailto / tel anywhere
+    for m in re.finditer(r"mailto:[^\s<>\"']+", text + " " + plain, re.I):
+        add(m.group(0), "mailto", "text", "", m.group(0), 0.9)
+    for m in re.finditer(r"tel:[^\s<>\"']+", text + " " + plain, re.I):
+        add(m.group(0), "tel", "text", "", m.group(0), 0.9)
+
+    # 4) plain email addresses (skip those inside a URL)
+    for m in re.finditer(_EMAIL_RE, text):
+        start = m.start()
+        prefix = text[max(0, start - 12):start].lower()
+        if "http" in prefix or "mailto:" in prefix or "@" in prefix:
+            continue
+        add(m.group(0), "email", "text", "", text[max(0, start - 50):m.end() + 50], 0.7)
+
+    # 5) plain phone numbers (heuristic; 9-15 digits)
+    for m in re.finditer(_PHONE_RE, text):
+        digits = re.sub(r"\D", "", m.group(0))
+        if 9 <= len(digits) <= 15:
+            add(m.group(0), "phone", "text", "", text[max(0, m.start() - 50):m.end() + 50], 0.5)
+
+    # 6) destinations already resolved by normalize
+    for u in model.get("linksFound") or []:
+        add(u, "http", "decoded", link_texts.get(u, ""), "", 0.8)
+
+    return rows[:int(getattr(config, "MAX_ALL_LINKS", 1000) or 1000)]
+
+
+def _image_mime(name, src):
+    low = (name or src or "").lower()
+    for ext, mime in ((".png", "image/png"), (".jpg", "image/jpeg"),
+                      (".jpeg", "image/jpeg"), (".gif", "image/gif"),
+                      (".webp", "image/webp"), (".bmp", "image/bmp"),
+                      (".svg", "image/svg+xml"), (".heic", "image/heic"),
+                      (".tiff", "image/tiff")):
+        if low.split("?")[0].endswith(ext):
+            return mime
+    return ""
+
+
+def _image_kind(name, src, width, height, alt=""):
+    low = (name + " " + src + " " + alt).lower()
+    if "logo" in low:
+        return "logo"
+    if width <= 0 or height <= 0:
+        return "unknown"
+    if max(width, height) <= 300:
+        return "logo"
+    if min(width, height) <= 150:
+        return "logo"
+    if min(width, height) > 0 and (max(width, height) / min(width, height)) >= 3.0:
+        return "logo"
+    if max(width, height) >= 500:
+        return "photo"
+    return "unknown"
+
+
+def collect_images(model):
+    """Every <img>/css image occurrence in the body, tiny or large.
+
+    Metadata only here; bytes are added later when the pipeline downloads or
+    archives the file. `cid:` images use the inline bytes when Gmail supplied them.
+    """
+    html = model.get("bodyHtml", "") or ""
+    inline = model.get("inlineImages") or {}
+    rows, seen = [], set()
+    try:
+        from msme.receive import placement
+        pmap = placement.image_map(html)
+    except Exception:
+        placement, pmap = None, {}
+
+    def add(src, source="html_img", width=0, height=0, alt="", title="", cid=""):
+        src = _html.unescape((src or "").strip())
+        if not src:
+            return
+        raw_src = src
+        if src.startswith("data:"):
+            src = src.split(",", 1)[0] + ",..."
+        key = (raw_src, source)
+        if key in seen:
+            return
+        seen.add(key)
+        low = raw_src.lower()
+        cid = cid or (raw_src[4:] if raw_src.lower().startswith("cid:") else "")
+        data = (inline.get(cid) or b"") if cid else b""
+        if data:
+            try:
+                from msme.receive import extract
+                w, h = extract._image_dims(data)
+                if w and h:
+                    width, height = w, h
+            except Exception:
+                pass
+        is_tracking = any(h in low for h in
+                          ("/wf/open", "open?", "pixel", "beacon", "spacer", "1x1", "transparent"))
+        is_signature = any(h in low for h in ("/mail-sig/", "signature")) or (
+            width and height and (width <= 150 or height <= 60) and "logo" in low)
+        kind = _image_kind("", raw_src, width, height, alt)
+        usable = bool((kind == "photo") or
+                      (kind == "logo" and max(width, height) >= config.BODY_LOGO_MIN_DIM))
+        reason = ""
+        if is_tracking:
+            reason = "tracker"
+        elif is_signature:
+            reason = "signature"
+        elif not (width and height):
+            reason = "no_dimensions"
+        row = {
+            "name": cid or raw_src.split("?")[0].rstrip("/").split("/")[-1] or "image",
+            "src": src[:1000],
+            "source": source,
+            "mime": _image_mime("", raw_src),
+            "width": width, "height": height,
+            "dims_source": "bytes" if data and width and height else ("attr" if width and height else "none"),
+            "bytes": len(data) if data else 0,
+            "sha1": hashlib.sha1(data).hexdigest() if data else "",
+            "path": "",
+            "location": "body",
+            "kind": kind,
+            "usable": usable,
+            "chosen": False,
+            "is_tracking": is_tracking,
+            "is_signature": is_signature,
+            "is_inline": bool(cid or raw_src.startswith("data:")),
+            "cid": cid,
+            "reason": reason,
+            "alt": (alt or "")[:300],
+            "title": (title or "")[:300],
+        }
+        if pmap and placement:
+            row.update(placement.fields(pmap.get(placement.norm_url(raw_src))))
+        rows.append(row)
+
+    # <img src/data-src/srcset>
+    for tag in re.findall(r"<img\b[^>]*>", html, re.I):
+        def attr(name):
+            m = re.search(rf'{name}\s*=\s*["\']([^"\']+)["\']', tag, re.I)
+            return _html.unescape(m.group(1)).strip() if m else ""
+        src = attr("src") or attr("data-src")
+        alt, title = attr("alt"), attr("title")
+        try:
+            w = int(attr("width") or 0)
+            h = int(attr("height") or 0)
+        except ValueError:
+            w = h = 0
+        if src:
+            add(src, "html_img", w, h, alt, title)
+        for candidate in re.split(r",\s*", attr("srcset")):
+            u = candidate.strip().split(" ")[0]
+            if u and not u.startswith(("data:", "cid:")):
+                add(u, "html_img", 0, 0, alt, title)
+
+    # CSS background-image
+    for m in re.finditer(r"background-image\s*:\s*url\(([^)]+)\)", html, re.I):
+        add(m.group(1).strip("'\""), "css_bg")
+
+    return rows[:int(getattr(config, "MAX_ALL_IMAGES", 500) or 500)]
+
+
 def build_email_model(service, msg_id, message=None):
     """Fetch + normalize one Gmail message into the email model dict.
 
@@ -274,15 +608,30 @@ def build_email_model(service, msg_id, message=None):
 
     # Attachment inventory (names + types + sizes — bytes are downloaded later)
     attachments = []
+    cid_map = {}
     for att in parsed["attachments"]:
-        attachments.append(
-            {
-                "filename": att["filename"],
-                "mimeType": att["mimeType"],
-                "size": att.get("size", 0),
-                "attachmentId": att.get("attachmentId", ""),
-            }
-        )
+        rec = {
+            "filename": att["filename"],
+            "mimeType": att["mimeType"],
+            "size": att.get("size", 0),
+            "attachmentId": att.get("attachmentId", ""),
+        }
+        if att.get("contentId"):
+            rec["contentId"] = att["contentId"]
+            cid_map[att["contentId"]] = att["filename"]
+        attachments.append(rec)
+
+    # T-058: inline (cid:) image bytes when Gmail supplied them in the part body.
+    inline_images = {}
+    for part in parsed.get("inline") or []:
+        cid = (part.get("cid") or "").strip()
+        raw = part.get("data") or ""
+        if not cid or not raw:
+            continue
+        try:
+            inline_images[cid] = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+        except Exception:
+            continue
 
     # Links found in the email body (used by the link-guard vs AI hallucination).
     # Visible text URLs + HTML href URLs (tag-stripping below drops href-only
@@ -315,6 +664,7 @@ def build_email_model(service, msg_id, message=None):
     # redirect (e.g. go.mercedes-benz.com/2026AMGGT -> Google Drive folder).
     # Capped at 8 lookups per email to bound latency.
     resolved = 0
+    link_resolutions = {}
     for u in list(links_found):
         if resolved >= 8:
             break
@@ -322,8 +672,10 @@ def build_email_model(service, msg_id, message=None):
             continue
         resolved += 1
         final = _resolve_redirect(u)
-        if final and final != u and final not in links_found:
-            links_found.append(final)
+        if final and final != u:
+            link_resolutions[u] = final
+            if final not in links_found:
+                links_found.append(final)
             if u in link_texts and final not in link_texts:
                 link_texts[final] = link_texts[u]
 
@@ -337,10 +689,14 @@ def build_email_model(service, msg_id, message=None):
         "rfc822MessageId": headers.get("message-id", "") or "",
         "date": date,
         "bodyText": body_text,
+        "bodyHtml": parsed["html"],
         "cleanBody": _clean_body(body_text),
         "attachments": attachments,
         "linksFound": links_found,
         "linkTexts": link_texts,
+        "linkResolutions": link_resolutions,
+        "cidMap": cid_map,
+        "inlineImages": inline_images,
         "bodyImageUrls": _image_urls(parsed["html"]),
         "rawEmail": (
             f"Subject: {subject}\nFrom: {from_raw}\nDate: {date}\n\n{body_text}"

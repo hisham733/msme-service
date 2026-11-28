@@ -131,7 +131,7 @@ tools\imgeval.py --errors` prints `residual_kind` and `picked_sim` per row:
 
 | kind (mechanical label) | CAL | B3 | can a rule fix it? |
 |---|---|---|---|
-| `published asset not in the pack` | 3 | 5 | **no** — a receive-stage fix, named in `receive_feedback.md` |
+| `published asset not in the pack` | 3 | 5 | **no** — a receive-stage fix, named in `delet/old-docs/receive/receive_feedback.md` |
 | `same scene` / `crop of the same picture` | 2 | 0 | **no** — nothing in the pack separates two press photos of one ceremony |
 | `different subject` | 0 | 1 | no verdict needed — see the note below |
 

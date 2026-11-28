@@ -427,19 +427,35 @@ def fetch_article(url, known=None):
         if absu not in cands:
             cands.append(absu)
 
+    images_all = []
     for i, u in enumerate(cands[:config.WEB_MAX_IMAGES], 1):
         try:
             _, ctype, data = _fetch(u, config.WEB_IMAGE_MAX_BYTES, config.WEB_FETCH_TIMEOUT)
         except Exception:
+            images_all.append({"url": u, "name": u.rsplit("/", 1)[-1].split("?")[0],
+                               "reason": "fetch_failed"})
             continue
         if "image" not in ctype or not data:
             continue
         kind = extract._kind_from_bytes(data)
+        rec = {"url": u, "name": f"webphoto-{i}{_ext_for(data)}", "bytes": data,
+               "size": len(data), "mime": ctype, "kind": kind}
+        images_all.append(rec)
         if kind == "photo":
-            out["images"].append({"url": u, "name": f"webphoto-{i}{_ext_for(data)}", "bytes": data})
+            out["images"].append({"url": u, "name": rec["name"], "bytes": data})
         elif kind == "logo":
             if u not in out["publisher_logos"]:
                 out["publisher_logos"].append(u)
+    # candidates beyond the download cap are still part of the inventory
+    for u in cands[config.WEB_MAX_IMAGES:]:
+        images_all.append({"url": u, "name": u.rsplit("/", 1)[-1].split("?")[0],
+                           "reason": "not_downloaded"})
+    for u in out["publisher_logos"]:
+        if not any(r.get("url") == u for r in images_all):
+            images_all.append({"url": u, "name": u.rsplit("/", 1)[-1].split("?")[0],
+                               "kind": "logo", "reason": "publisher_logo"})
+    out["imagesAll"] = images_all
     out["detail"]["images"] = len(out["images"])
+    out["detail"]["imagesAll"] = len(images_all)
     out["detail"]["publisherLogos"] = len(out["publisher_logos"])
     return out

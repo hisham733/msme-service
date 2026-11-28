@@ -57,12 +57,24 @@ def _resolve_path(archive_dir, name):
     return str(name)
 
 
-def build_rows(groups, archive_dir=None):
+def _default_place(source, name):
+    """D53 placement for a non-body image (attachment/doc/linked/gallery)."""
+    try:
+        from msme.receive import placement
+    except Exception:
+        return {}
+    return placement.default_place(source, name)
+
+
+def build_rows(groups, archive_dir=None, place_map=None):
     """groups: list of (data_map, source, kind_hint). Returns a list of row dicts.
 
     `archive_dir` (the email's archive folder) is used to store the real file path,
     so the repurpose export can copy the exact image instead of guessing a folder.
+    `place_map` (name -> placement fields) is the D53 structural position for
+    body images; other sources get their own default placement.
     """
+    place_map = place_map or {}
     rows = []
     for data_map, source, kind_hint in groups or []:
         for name, data in (data_map or {}).items():
@@ -75,7 +87,7 @@ def build_rows(groups, archive_dir=None):
             kind = kind_hint or extract._kind_from_bytes(data)
             usable = bool(vector or max(w, h) >= config.BODY_LOGO_MIN_DIM)
             chosen = (source == "gallery")  # N-1 fallback is the intended image
-            rows.append({
+            row = {
                 "name": name,
                 "kind": kind or "unknown",
                 "source": source,
@@ -87,5 +99,7 @@ def build_rows(groups, archive_dir=None):
                 "sha1": hashlib.sha1(data).hexdigest(),
                 "usable": usable,
                 "chosen": chosen,
-            })
+            }
+            row.update(place_map.get(name) or _default_place(source, name))
+            rows.append(row)
     return rows

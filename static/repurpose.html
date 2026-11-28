@@ -33,6 +33,8 @@
   .pill.ok{background:var(--okbg);color:var(--ok)} .pill.warn{background:var(--warnbg);color:var(--warn)}
   .pill.bad{background:var(--badbg);color:var(--bad)}
   .empty{color:var(--mut);font-size:13px;padding:8px 0}
+  button.rerun{background:var(--warnbg);border-color:#f3d08a;color:var(--warn);padding:6px 12px;font-size:12px}
+  button.rerun:hover{filter:brightness(.97)}
   .err{color:var(--bad);font-size:13px;margin-top:8px}
   code{background:#f1f5f9;border-radius:5px;padding:1px 5px;font-size:12px}
 </style>
@@ -58,8 +60,8 @@
   <div class="card">
     <h2>Runs</h2>
     <table>
-      <thead><tr><th>folder</th><th>status</th><th>model</th><th>updated</th><th>error</th></tr></thead>
-      <tbody id="runs"><tr><td colspan="5" class="empty">loading…</td></tr></tbody>
+      <thead><tr><th>folder</th><th>status</th><th>model</th><th>updated</th><th>error</th><th>action</th></tr></thead>
+      <tbody id="runs"><tr><td colspan="6" class="empty">loading…</td></tr></tbody>
     </table>
   </div>
 
@@ -99,9 +101,12 @@ async function load(){
     document.getElementById('k-running').textContent=d.running?('yes · '+d.folder):'no';
     document.getElementById('k-inprocess').textContent=d.inprocess?'on':'off';
     document.getElementById('err').textContent=d.last_error||'';
+    window.__runs = d.runs || [];
     rows('runs', d.runs, [
       {k:'folder'}, {k:'status', f:function(r){return pill(r.status);}},
-      {k:'model'}, {k:'updated_at'}, {k:'error'}
+      {k:'model'}, {k:'updated_at'}, {k:'error'},
+      {f:function(r){ return canRerun(r.status)
+        ? '<button class="rerun" data-folder="'+esc(r.folder)+'">Re-run</button>' : ''; }}
     ]);
     rows('exports', d.exports, [
       {k:'checklist_id'}, {k:'folder'}, {k:'weighted'}, {k:'exported_at'}
@@ -110,6 +115,64 @@ async function load(){
     document.getElementById('err').textContent=String(e.message||e);
   }
 }
+function canRerun(status){
+  var v=String(status||'').toLowerCase();
+  return v==='hold' || v==='validate-failed';
+}
+function runChecks(r){
+  try{
+    var run=JSON.parse(r.run_json||'{}');
+    return ((run.validator||{}).results||[]).filter(function(x){return !x.ok && x.level==='fail';});
+  }catch(e){ return []; }
+}
+async function waitIdle(){
+  for(var i=0;i<200;i++){                       // ~10 minutes
+    await new Promise(function(ok){setTimeout(ok,3000);});
+    try{
+      var d=await (await fetch('/api/repurpose/status')).json();
+      if(!d.running) return;
+    }catch(e){ return; }
+  }
+}
+async function rerun(folder, btn){
+  var r=(window.__runs||[]).find(function(x){return x.folder===folder;})||{};
+  var fails=runChecks(r);
+  var imageOnly=fails.length>0 && fails.every(function(x){
+    return String(x.code||'').indexOf('FEATURED_')===0;
+  });
+  var msg='Re-run this folder?\n\nIt drafts again with the LLM (the old draft is kept as '
+         +'draft.prev.md), validates again and rebuilds the site.\n\n'
+         +'Only use this for a folder stuck at validation.';
+  if(fails.length){
+    msg+='\n\nFailing now:\n'+fails.slice(0,4).map(function(x){
+      return '• '+x.code+': '+String(x.detail||'').slice(0,120);
+    }).join('\n');
+  }
+  if(imageOnly){
+    msg+='\n\nThis one is stuck on a missing image: a re-draft will HOLD again until '
+        +'the picture is fixed.';
+  }
+  if(!confirm(msg)) return;
+  var old=btn.textContent;
+  btn.disabled=true; btn.textContent='Running…';
+  try{
+    var res=await fetch('/api/repurpose/run?folder='+encodeURIComponent(folder),{method:'POST'});
+    var d=await res.json();
+    if(!res.ok){ alert(d.error||('failed '+res.status)); return; }
+    if(!d.started){ alert('The engine is busy — try again when it is idle.'); return; }
+    await waitIdle();
+    await load();
+  }catch(e){
+    alert('re-run failed: '+(e.message||e));
+  }finally{
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+document.getElementById('runs').addEventListener('click', function(e){
+  var b=e.target.closest('button.rerun');
+  if(!b) return;
+  rerun(b.dataset.folder, b);
+});
 document.getElementById('refresh').onclick=load;
 document.getElementById('run').onclick=async function(){
   this.disabled=true;

@@ -7,25 +7,33 @@ moving them would break the Report Manager, the Lab or verdict logging (`D4`, `D
 
 | Folder | What it holds |
 |---|---|
-| `workflow/` | how the service works: architecture, end-to-end workflow, the seven email examples, the stage-by-stage comparison, source routing, database flow, code map |
+| `workflow/` | how the service works: architecture, the receive and database references, code map |
 | `filter/` | Jev rules, gate definitions and comparisons; `filter/experiments/` keeps the superseded variant runs |
 | `meetings/` | `2026-09-21/`, `2026-10-29/`, `2026-10-30/` (call + sources), `2026-11-09/` (next-call brief and decision list) |
 | `operations/` | runbooks and reports: production email setup, token cost, not-ready list, sender asks, weekly reports, repurpose integration |
-| `receive/` | receive-stage feedback and measurements |
 | `new-rules/` | specs for the N-rules from the 30-Oct call (N-1 gallery, N-2 library update, N-3 report link, N-4 government summary, N-5 contribute, N-6 email link, N-7 chunk rules, N-8 agent name, N-10 fact trace) |
 | `repurpose/` | vendored upstream engine docs (`GUIDE`, `IMAGE_GUIDE`, `VISION_MODEL`, `INTEGRATION_CONTRACT`, `KNOWN_ISSUES`, `FILTER_KIT`), the referenced decisions and `UPSTREAM.md`; the engine runs in-process (`D40`, `T-050`) |
 | `reference/` | client source material (guideline, deck, `FILTER-RULES.pdf`, email issues) + `future-mysql/` |
+| `the new workflow after meeting 11-Nov/` | post-11-Nov orientation set: filter and repurpose stages, the agent/AI rules, and the status/limits notes in `system workflow/` |
+
+
+> **Archived receive docs (2026-11-22, `D49`).** The older receive references
+> (`RECEIVE-STAGES-EXPLAINED.md`, `RECEIVE-WORKFLOW-7-EMAIL-EXAMPLES.md`, `WORKFLOW.md`,
+> `WORKFLOW-RECEIVE-TO-PUBLISH.md`, `MEDIA-SOURCE-DECISION.md`, `receive_feedback.md`, `01-receive.md`
+> and the 11-part receive set) were moved unchanged to `delet/old-docs/receive/`. Use
+> `workflow/RECEIVE-STAGE.md` for how receive works today.
+>
+> **Archived database docs (2026-11-22, `D50`).** `DATABASE-FLOW.md`, `05-database.md` and the
+> 2026-11-11 `database-schema.*` graph were moved unchanged to `delet/old-docs/database/`. Use
+> `workflow/DATABASE.md`.
 
 ### `workflow/`
 
 | File | What it is |
 |---|---|
-| `ARCHITECTURE.md` · `WORKFLOW.md` | historical architecture + end-to-end receive reference — keep as written (`D5`) |
-| `WORKFLOW-RECEIVE-TO-PUBLISH.md` | current receive → filter → repurpose → local-publish workflow |
-| `RECEIVE-WORKFLOW-7-EMAIL-EXAMPLES.md` | seven real emails, full stage-by-stage walkthroughs |
-| `RECEIVE-STAGES-EXPLAINED.md` | the eleven receive stages, compared across the seven emails |
-| `MEDIA-SOURCE-DECISION.md` | who picks the source/fetcher: link guard, URL routing, decide-suggestion detail |
-| `DATABASE-FLOW.md` | `data/msme.sqlite3`: end-to-end flow, every table, the checklist contract, the N-6 link ids, plus the `database-schema.svg` / `.png` table graph |
+| `ARCHITECTURE.md` | historical whole-system architecture — keep as written (`D5`) |
+| `RECEIVE-STAGE.md` | **the single receive reference**: every stage with diagrams, caps, failure rules, five worked examples, and the stage trace (T-059/D48, 2026-11-21; `D49`) |
+| `DATABASE.md` | **the single database reference**: write path, 22-table catalogue with live counts, joins, full column map (`database-schema.svg/.png/.dot`), checklist contract, scopes, statuses, queries, gotchas, migrations and the full schema (`D50`, 2026-11-22) |
 | `CODE-MAP.md` | the `msme/` package layout and import rules (`D38`) |
 
 ### `filter/`
@@ -54,11 +62,8 @@ moving them would break the Report Manager, the Lab or verdict logging (`D4`, `D
 
 `PRODUCTION-EMAIL-SETUP.md` · `PROCESS-TOKEN-COST.md` · `NOT-READY-TO-FILTER-2026-10-22.md` ·
 `SENDER-ASKS-2026-10-22.md` · `WEEKLY-REPORT-2026-10-24.md` · `AI-NEWS-WEEKLY-5-13-OCT.md` ·
-`REPURPOSE-INTEGRATION-2026-10-27.md` · `ACCEPTED-10-LINKS.md/.json` · `HANDOVER-2026-11.md`.
-
-### `receive/`
-
-`receive_feedback.md` — the 20-folder receive/image feedback batch.
+`REPURPOSE-INTEGRATION-2026-10-27.md` · `ACCEPTED-10-LINKS.md/.json` · `HANDOVER-2026-11.md` ·
+`RECEIVE-RUN-2026-11-26-five-emails.md` (five live runs, what each table received).
 
 ### `new-rules/`
 

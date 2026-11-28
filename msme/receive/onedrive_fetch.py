@@ -165,7 +165,7 @@ def fetch_kit(link, max_depth=3):
     """
     res = _resolve(link)
     op, cid, e = res["opener"], res["cid"], res["e"]
-    media_kit, images, originals, doc_details = [], [], [], []
+    media_kit, images, images_all, originals, doc_details = [], [], [], [], []
     doc_logos = doc_photos = False
     detail = {"final": res["final"][:300], "cid": cid, "item": res["item"],
               "files": [], "errors": []}
@@ -208,10 +208,17 @@ def fetch_kit(link, max_depth=3):
                         doc_logos = doc_logos or cinfo["has_logo"]
                         doc_photos = doc_photos or cinfo["has_photo"]
                     detail["files"].append({"name": name, "kind": "doc", "size": len(data)})
-                elif ext in _IMG_EXT and len(images) < config.ONEDRIVE_MAX_IMAGES:
-                    data = _download(op, ch, cid, e)
-                    images.append({"name": name, "size": len(data), "bytes": data})
-                    detail["files"].append({"name": name, "kind": "image", "size": len(data)})
+                elif ext in _IMG_EXT:
+                    # T-058: every image is indexed; only the first N are downloaded.
+                    rec = {"name": name, "size": size}
+                    if len(images) < config.ONEDRIVE_MAX_IMAGES:
+                        data = _download(op, ch, cid, e)
+                        images.append({"name": name, "size": len(data), "bytes": data})
+                        rec.update({"bytes": data, "size": len(data)})
+                        detail["files"].append({"name": name, "kind": "image", "size": len(data)})
+                    else:
+                        rec["reason"] = "not_downloaded"
+                    images_all.append(rec)
             except Exception as ex:
                 detail["errors"].append({"file": name, "error": str(ex)[:140]})
         # enqueue subfolders after the files
@@ -223,6 +230,7 @@ def fetch_kit(link, max_depth=3):
     return {
         "mediaKit": media_kit,
         "images": images,
+        "imagesAll": images_all,
         "originals": originals,
         "docHasEmbeddedImage": bool(doc_details),
         "docImageDetails": doc_details,

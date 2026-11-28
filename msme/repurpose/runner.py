@@ -41,6 +41,25 @@ def pending_folders(cfg=None):
     return [i for i in scan.scan_all(cfg) if i.get("status") == "pending"]
 
 
+# A folder may only be re-run when it is stuck at validation. A validated folder
+# must not be re-drafted (it would overwrite a good draft and cost a model call).
+RERUN_STATUSES = ("HOLD", "validate-failed")
+
+
+def rerun_allowed(status):
+    """True only for the two statuses that mean 'stuck at validation'."""
+    return (status or "") in RERUN_STATUSES
+
+
+def folder_status(folder):
+    """The folder's status from the folder contract (run.json + draft.md), or None."""
+    cfg = build_cfg()
+    for item in scan.scan_all(cfg):
+        if item.get("folder") == folder:
+            return item.get("status") or ""
+    return None
+
+
 def _export_for_folder(folder):
     for rec in db.list_repurpose_exports(limit=2000):
         if rec.get("folder") == folder:

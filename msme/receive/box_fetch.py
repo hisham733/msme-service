@@ -146,7 +146,7 @@ def _classify_image(raw):
 
 def fetch_press_kit(link, max_depth=3):
     """Fetch a public Box press kit (recursing subfolders) -> {images, originals, docs, detail}."""
-    out = {"images": [], "originals": [], "docs": [],
+    out = {"images": [], "imagesAll": [], "originals": [], "docs": [],
            "detail": {"link": link, "folders": 0, "files": 0, "images": 0, "originals": 0, "skipped": []}}
     info = parse(link)
     if not info["token"]:
@@ -190,6 +190,9 @@ def fetch_press_kit(link, max_depth=3):
             continue
         if low.endswith(IMAGE_EXT):
             kind = _classify_image(data)
+            # T-058: index every image, including logos that are not media.
+            out["imagesAll"].append({"name": name, "bytes": data, "size": len(data),
+                                     "kind": kind})
             if kind == "logo":
                 out["detail"]["skipped"].append({"name": name, "reason": "logo"})
                 continue

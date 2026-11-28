@@ -1,307 +1,88 @@
-digraph database_schema {
-  graph [
-    fontname="Helvetica",
-    fontsize=11,
-    rankdir=LR,
-    nodesep=0.45,
-    ranksep=1.0,
-    pad=0.25,
-    bgcolor="white"
-  ];
-  node [shape=plain, fontname="Helvetica", fontsize=10];
-  edge [
-    fontname="Helvetica",
-    fontsize=9,
-    color="#57606a",
-    fontcolor="#57606a"
-  ];
+digraph database {
+  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=1.1, fontname="Helvetica", fontsize=10, bgcolor="white"];
+  node [fontname="Helvetica", fontsize=9];
+  edge [fontname="Helvetica", fontsize=8, color="#5b6b7f"];
+  subgraph cluster_receive {
+    label="Receive"; fontsize=12; fontcolor="#33475b"; style="rounded"; color="#b7c4d4";
+  runs [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>runs</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="email_id">email_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="subject">subject</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error">error</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="model">model</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ---------------------------------------------------------------- runs
-  runs [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>runs</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">TEXT PK</td></tr>
-      <tr><td align="left">email_id</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">subject</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">status</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">error</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">model</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  emails [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>emails</B></TD></TR><TR><TD ALIGN="LEFT" PORT="message_id">message_id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="from_name">from_name</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="from_email">from_email</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="subject">subject</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="received_at">received_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="links_json">links_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="attachment_count">attachment_count</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
 
-  // ----------------------------------------------------------- checklist
-  checklist [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>checklist</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left">subject</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">threadId</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">date</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">folderId</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">folderUrl</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">articleFile</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">hasArticle</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">hasPic</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">hasLogo</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">hasLogoInArticle</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">hasImageInArticle</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">subjectMatch</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">subjectScore</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">readyToFilter</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">replySent</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">replyTo</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">replyAt</td><td align="left">TEXT</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">messageId</td><td align="left">TEXT (Gmail id)</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">rfc822MessageId</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  pipeline_results [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>pipeline_results</B></TD></TR><TR><TD ALIGN="LEFT" PORT="run_id">run_id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="email_id">email_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="subject">subject</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="stages">stages</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="row">row</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // --------------------------------------------------------------- emails
-  emails [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>emails</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>message_id</b></td><td align="left">TEXT PK</td></tr>
-      <tr><td align="left">from_name</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">from_email</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">subject</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">received_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">links_json</td><td align="left">JSON</td></tr>
-      <tr><td align="left">attachment_count</td><td align="left">INTEGER</td></tr>
-    </table>
-  >];
+  checklist [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>checklist</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="subject">subject</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="threadId">threadId</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="date">date</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="folderId">folderId</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="folderUrl">folderUrl</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="articleFile">articleFile</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="hasArticle">hasArticle</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="hasPic">hasPic</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="hasLogo">hasLogo</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="hasLogoInArticle">hasLogoInArticle</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="hasImageInArticle">hasImageInArticle</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="subjectMatch">subjectMatch</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="subjectScore">subjectScore</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="readyToFilter">readyToFilter</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="replySent">replySent</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="replyTo">replyTo</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="replyAt">replyAt</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="messageId">messageId</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="rfc822MessageId">rfc822MessageId</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="emailType">emailType</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_hash">article_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------------ email_links
-  email_links [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>email_links</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">message_id</td><td align="left">TEXT FK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">checklist_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left">link_type</td><td align="left">report/speech/source</td></tr>
-      <tr><td align="left">url</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">source</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">anchor</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">confidence</td><td align="left">REAL</td></tr>
-      <tr><td align="left">is_primary</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">candidates_json</td><td align="left">JSON</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  email_links [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>email_links</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="message_id">message_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="checklist_id">checklist_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="link_type">link_type</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="url">url</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="source">source</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="anchor">anchor</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="confidence">confidence</TD><TD ALIGN="LEFT">REAL</TD></TR><TR><TD ALIGN="LEFT" PORT="is_primary">is_primary</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="candidates_json">candidates_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="scope">scope</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="raw_url">raw_url</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="final_url">final_url</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="scheme">scheme</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="host">host</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="path">path</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="anchor_text">anchor_text</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="role">role</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="context">context</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="is_tracker">is_tracker</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="is_social">is_social</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="is_unsubscribe">is_unsubscribe</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="is_asset">is_asset</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="resolved">resolved</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------------ email_media
-  email_media [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>email_media</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">message_id</td><td align="left">TEXT FK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">checklist_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left">name</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">kind</td><td align="left">photo/logo/unknown</td></tr>
-      <tr><td align="left">source</td><td align="left">email/doc/body/drive/web/gallery</td></tr>
-      <tr><td align="left">role</td><td align="left">featured/logo/candidate</td></tr>
-      <tr><td align="left">path</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">width / height</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">bytes</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">sha1</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">usable / chosen</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  email_media [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>email_media</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="message_id">message_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="checklist_id">checklist_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="name">name</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="kind">kind</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="source">source</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="role">role</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="path">path</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="width">width</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="height">height</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="bytes">bytes</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="sha1">sha1</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="usable">usable</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="chosen">chosen</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="scope">scope</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="src">src</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="mime">mime</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="location">location</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="is_tracking">is_tracking</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="is_signature">is_signature</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="is_inline">is_inline</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="cid">cid</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="reason">reason</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="dims_source">dims_source</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="alt">alt</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="title">title</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------ P0-1 (article-keyed)
-  stage_runs [shape=box, style="rounded,filled", fillcolor="#eef6ff", label="stage_runs\nrun_id PK · article_id · stage · service · status"];
-  article_events [shape=box, style="rounded,filled", fillcolor="#eef6ff", label="article_events\nevent_id PK · article_id · stage · status · reason"];
-  validation_results [shape=box, style="rounded,filled", fillcolor="#eef6ff", label="validation_results\nresult_id PK · article_id · run_id · rule · ok"];
-  images [shape=box, style="rounded,filled", fillcolor="#eef6ff", label="images\nimage_id PK · article_id · path · rung · selected"];
+  webhook_events [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>webhook_events</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="event_id">event_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="email_address">email_address</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="history_id">history_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error">error</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ----------------------------------------------------- pipeline_results
-  pipeline_results [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>pipeline_results</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>run_id</b></td><td align="left">TEXT PK</td></tr>
-      <tr><td align="left">email_id</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">subject</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">status</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">stages</td><td align="left">JSON</td></tr>
-      <tr><td align="left">row</td><td align="left">JSON</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  webhook_messages [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>webhook_messages</B></TD></TR><TR><TD ALIGN="LEFT" PORT="message_id">message_id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="event_id">event_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="source">source</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="attempts">attempts</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="error">error</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="updated_at">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // -------------------------------------------------------- filter_results
-  filter_results [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>filter_results</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">checklist_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">run_id</td><td align="left">TEXT FK</td></tr>
-      <tr><td align="left">threadId</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">status</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">outcome</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">weighted</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">gate</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">confidence</td><td align="left">REAL</td></tr>
-      <tr><td align="left">gates</td><td align="left">JSON</td></tr>
-      <tr><td align="left">scores</td><td align="left">JSON</td></tr>
-      <tr><td align="left">verdict</td><td align="left">JSON</td></tr>
-      <tr><td align="left">model</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">error</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">battery</td><td align="left">JSON</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">config_hash</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">article_hash</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">article_text</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">article_len</td><td align="left">INTEGER</td></tr>
-    </table>
-  >];
+  gmail_watch [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>gmail_watch</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="history_id">history_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="expiration">expiration</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="topic">topic</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="updated_at">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------ filter_config_versions
-  filter_config_versions [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>filter_config_versions</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">config_hash</td><td align="left">TEXT unique</td></tr>
-      <tr><td align="left">snapshot_json</td><td align="left">JSON</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">actor_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left">actor_username</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">action</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">restored_from</td><td align="left">INTEGER self-FK</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  }
+  subgraph cluster_filter {
+    label="Filter"; fontsize=12; fontcolor="#33475b"; style="rounded"; color="#b7c4d4";
+  filter_results [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>filter_results</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="checklist_id">checklist_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="run_id">run_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="threadId">threadId</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="outcome">outcome</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="weighted">weighted</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="gate">gate</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="confidence">confidence</TD><TD ALIGN="LEFT">REAL</TD></TR><TR><TD ALIGN="LEFT" PORT="gates">gates</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="scores">scores</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="verdict">verdict</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="model">model</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error">error</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="battery">battery</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="config_hash">config_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_hash">article_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_text">article_text</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_len">article_len</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
 
-  // ----------------------------------------------------------- gmail_watch
-  gmail_watch [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>gmail_watch</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK = 1</td></tr>
-      <tr><td align="left">history_id</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">expiration</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">topic</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">updated_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  filter_config_versions [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>filter_config_versions</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="config_hash">config_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="snapshot_json">snapshot_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="actor_id">actor_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="actor_username">actor_username</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="action">action</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="restored_from">restored_from</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // -------------------------------------------------------- webhook_events
-  webhook_events [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>webhook_events</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">event_id</td><td align="left">TEXT unique</td></tr>
-      <tr><td align="left">email_address</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">history_id</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">status</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">error</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  }
+  subgraph cluster_repurpose {
+    label="Repurpose"; fontsize=12; fontcolor="#33475b"; style="rounded"; color="#b7c4d4";
+  repurpose_exports [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>repurpose_exports</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="checklist_id">checklist_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="filter_result_id">filter_result_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="folder">folder</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="dest">dest</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_hash">article_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="config_hash">config_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="weighted">weighted</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="exported_at">exported_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------ webhook_messages
-  webhook_messages [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>webhook_messages</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>message_id</b></td><td align="left">TEXT PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">event_id</td><td align="left">TEXT FK</td></tr>
-      <tr><td align="left">source</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">status</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">attempts</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">error</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">updated_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  repurpose_runs [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>repurpose_runs</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="folder">folder</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="checklist_id">checklist_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="filter_result_id">filter_result_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="model">model</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="started_at">started_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="finished_at">finished_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error">error</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="run_json">run_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="draft_path">draft_path</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="site_path">site_path</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="updated_at">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="usage_json">usage_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ---------------------------------------------------------------- users
-  users [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>users</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left">username</td><td align="left">TEXT unique</td></tr>
-      <tr><td align="left">password_hash</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">role</td><td align="left">admin | editor</td></tr>
-      <tr><td align="left">active</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">must_change_password</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">updated_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">last_login_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  repurpose_events [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>repurpose_events</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="folder">folder</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="stage">stage</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="detail">detail</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------------- sessions
-  sessions [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>sessions</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>token_hash</b></td><td align="left">TEXT PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">user_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left">csrf_token</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">expires_at</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">ip</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">user_agent</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  }
+  subgraph cluster_article {
+    label="Article timeline (D46)"; fontsize=12; fontcolor="#33475b"; style="rounded"; color="#b7c4d4";
+  stage_runs [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>stage_runs</B></TD></TR><TR><TD ALIGN="LEFT" PORT="run_id">run_id</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="stage">stage</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="service">service</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="started_at">started_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="ended_at">ended_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error_code">error_code</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="error_text">error_text</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // -------------------------------------------------------- login_attempts
-  login_attempts [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>login_attempts</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left">username</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">ip</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">ok</td><td align="left">INTEGER</td></tr>
-      <tr><td align="left">attempted_at</td><td align="left">INTEGER</td></tr>
-    </table>
-  >];
+  article_events [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>article_events</B></TD></TR><TR><TD ALIGN="LEFT" PORT="event_id">event_id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="stage">stage</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="status">status</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="reason_code">reason_code</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="reason_text">reason_text</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="notes">notes</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="actor">actor</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="payload_json">payload_json</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------------ audit_log
-  audit_log [label=<
-    <table border="0" cellborder="1" cellspacing="0" cellpadding="3">
-      <tr><td bgcolor="#1f6feb" colspan="2"><font color="white"><b>audit_log</b></font></td></tr>
-      <tr><td align="left" bgcolor="#fff8c5"><b>id</b></td><td align="left">INTEGER PK</td></tr>
-      <tr><td align="left" bgcolor="#ddf4ff">actor_id</td><td align="left">INTEGER FK</td></tr>
-      <tr><td align="left">actor_username</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">action</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">target_type</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">target_id</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">before_json</td><td align="left">JSON</td></tr>
-      <tr><td align="left">after_json</td><td align="left">JSON</td></tr>
-      <tr><td align="left">ip</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">user_agent</td><td align="left">TEXT</td></tr>
-      <tr><td align="left">created_at</td><td align="left">TEXT</td></tr>
-    </table>
-  >];
+  validation_results [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>validation_results</B></TD></TR><TR><TD ALIGN="LEFT" PORT="result_id">result_id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="run_id">run_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="rule_code">rule_code</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="level">level</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="ok">ok</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="detail">detail</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // ------------------------------------------------------------ relations
-  checklist -> stage_runs [label="1 : N   article_id = id", style=dashed];
-  checklist -> article_events [label="1 : N   article_id = id", style=dashed];
-  checklist -> validation_results [label="1 : N   article_id = id", style=dashed];
-  checklist -> images [label="1 : N   article_id = id", style=dashed];
-  runs -> pipeline_results [label="1 : 1   run_id"];
-  runs -> filter_results [label="1 : N   run_id"];
-  checklist -> filter_results [label="1 : N   checklist_id"];
-  emails -> checklist [label="1 : 1   message_id = messageId", style=dashed];
-  emails -> email_links [label="1 : N   message_id", style=dashed];
-  emails -> email_media [label="1 : N   message_id", style=dashed];
-  emails -> runs [label="1 : 1   message_id = email_id", style=dashed];
-  webhook_events -> webhook_messages [label="1 : N   event_id"];
-  webhook_messages -> runs [label="1 : 1   message_id = email_id", style=dashed];
-  runs -> checklist [label="email_id = messageId / threadId", style=dashed, dir=both];
-  users -> sessions [label="1 : N   user_id"];
-  users -> audit_log [label="1 : N   actor_id"];
-  users -> filter_config_versions [label="1 : N   actor_id"];
-  filter_config_versions -> filter_config_versions [label="restored_from", constraint=false];
-  filter_config_versions -> filter_results [label="config_hash", style=dashed];
+  images [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>images</B></TD></TR><TR><TD ALIGN="LEFT" PORT="image_id">image_id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="article_id">article_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="path">path</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="role">role</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="rung">rung</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="selected">selected</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="reason">reason</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
 
-  // -------------------------------------------------------------- legend
-  legend [shape=plaintext, label=<
-    <table border="0" cellborder="0" cellspacing="0" cellpadding="4">
-      <tr><td colspan="2" align="left"><b>Legend</b></td></tr>
-      <tr><td bgcolor="#fff8c5">PK</td><td align="left">primary key</td></tr>
-      <tr><td bgcolor="#ddf4ff">FK</td><td align="left">logical link (no declared FK)</td></tr>
-      <tr><td align="left">solid</td><td align="left">direct id</td></tr>
-      <tr><td align="left">dashed</td><td align="left">logical join</td></tr>
-    </table>
-  >];
+  }
+  subgraph cluster_security {
+    label="Security / auth"; fontsize=12; fontcolor="#33475b"; style="rounded"; color="#b7c4d4";
+  users [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>users</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="username">username</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="password_hash">password_hash</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="role">role</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="active">active</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="must_change_password">must_change_password</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="updated_at">updated_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="last_login_at">last_login_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
+
+  sessions [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>sessions</B></TD></TR><TR><TD ALIGN="LEFT" PORT="token_hash">token_hash</TD><TD ALIGN="LEFT">TEXT PK</TD></TR><TR><TD ALIGN="LEFT" PORT="user_id">user_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="csrf_token">csrf_token</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="expires_at">expires_at</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="ip">ip</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="user_agent">user_agent</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
+
+  login_attempts [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>login_attempts</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="username">username</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="ip">ip</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="ok">ok</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="attempted_at">attempted_at</TD><TD ALIGN="LEFT">INTEGER</TD></TR></TABLE>>];
+
+  audit_log [shape=plaintext, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="3"><TR><TD BGCOLOR="#dce6f2" COLSPAN="2" ALIGN="LEFT"><B>audit_log</B></TD></TR><TR><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">INTEGER PK</TD></TR><TR><TD ALIGN="LEFT" PORT="actor_id">actor_id</TD><TD ALIGN="LEFT">INTEGER</TD></TR><TR><TD ALIGN="LEFT" PORT="actor_username">actor_username</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="action">action</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="target_type">target_type</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="target_id">target_id</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="before_json">before_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="after_json">after_json</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="ip">ip</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="user_agent">user_agent</TD><TD ALIGN="LEFT">TEXT</TD></TR><TR><TD ALIGN="LEFT" PORT="created_at">created_at</TD><TD ALIGN="LEFT">TEXT</TD></TR></TABLE>>];
+
+  }
+  runs:id -> pipeline_results:run_id [label="id", style="solid"];
+  runs:id -> filter_results:run_id [label="id", style="solid"];
+  checklist:id -> filter_results:checklist_id [label="id", style="solid"];
+  emails:message_id -> checklist:messageId [label="message_id", style="dashed"];
+  emails:message_id -> runs:email_id [label="message_id", style="dashed"];
+  emails:message_id -> email_links:message_id [label="message_id", style="solid"];
+  emails:message_id -> email_media:message_id [label="message_id", style="solid"];
+  webhook_events:event_id -> webhook_messages:event_id [label="event_id", style="solid"];
+  webhook_messages:message_id -> runs:email_id [label="message_id", style="dashed"];
+  checklist:id -> stage_runs:article_id [label="id", style="solid"];
+  checklist:id -> article_events:article_id [label="id", style="solid"];
+  checklist:id -> validation_results:article_id [label="id", style="solid"];
+  checklist:id -> images:article_id [label="id", style="solid"];
+  checklist:id -> repurpose_exports:checklist_id [label="id", style="solid"];
+  checklist:id -> repurpose_runs:checklist_id [label="id", style="solid"];
+  checklist:id -> repurpose_events:article_id [label="id", style="dashed"];
+  repurpose_exports:folder -> repurpose_runs:folder [label="folder", style="solid"];
+  repurpose_runs:folder -> repurpose_events:folder [label="folder", style="solid"];
+  users:id -> sessions:user_id [label="id", style="solid"];
+  users:id -> audit_log:actor_id [label="id", style="solid"];
+  users:id -> filter_config_versions:actor_id [label="id", style="solid"];
+  filter_config_versions:id -> filter_config_versions:restored_from [label="id", style="dashed"];
+  filter_config_versions:config_hash -> filter_results:config_hash [label="config_hash", style="dashed"];
+  legend [shape=plaintext, fontsize=9, label="Blue header = table  ·  PK = primary key  ·  solid edge = id in code  ·  dashed = logical join"];
 }

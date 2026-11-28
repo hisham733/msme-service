@@ -188,27 +188,46 @@ def parse_message(payload):
     text = ""
     html = ""
     attachments = []
+    inline = []
+
+    def _part_headers(part):
+        out = {}
+        for h in part.get("headers") or []:
+            out[(h.get("name") or "").lower()] = h.get("value") or ""
+        return out
 
     def walk(part):
         nonlocal text, html
         mime = part.get("mimeType", "")
         filename = part.get("filename", "")
         body = part.get("body", {})
-        if filename:
-            att = {"filename": filename, "mimeType": mime}
+        ph = _part_headers(part)
+        cid = (ph.get("content-id") or "").strip().strip("<>")
+        disposition = (ph.get("content-disposition") or "").lower()
+        if filename or body.get("attachmentId"):
+            att = {"filename": filename or (cid or "inline"), "mimeType": mime}
             if body.get("attachmentId"):
                 att["attachmentId"] = body["attachmentId"]
             att["size"] = body.get("size", 0)
+            if cid:
+                att["contentId"] = cid
+            if disposition:
+                att["disposition"] = disposition
             attachments.append(att)
         elif mime == "text/plain" and body.get("data"):
             text += _decode_body(part)
         elif mime == "text/html" and body.get("data"):
             html += _decode_body(part)
+        if cid and mime.startswith("image/") and body.get("data"):
+            # T-058: inline (cid:) images that carry their bytes inline.
+            inline.append({"cid": cid, "mimeType": mime, "data": body["data"],
+                           "size": body.get("size", 0)})
         for child in part.get("parts", []):
             walk(child)
 
     walk(payload)
-    return {"headers": headers, "text": text, "html": html, "attachments": attachments}
+    return {"headers": headers, "text": text, "html": html,
+            "attachments": attachments, "inline": inline}
 
 
 def download_attachment(service, msg_id, attachment_id):

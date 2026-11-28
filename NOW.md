@@ -1,9 +1,28 @@
 # NOW — msme-service
 
-*One NOW for this project, ≤ 40 lines · edit with Edit, never rewrite whole · updated 2026-11-07 (S15).*
+*One NOW for this project, ≤ 40 lines · edit with Edit, never rewrite whole · updated 2026-11-26 (S20).*
 
 ## Direction
 
+- **Body images + placement (2026-11-27, `D53`/`D54`)**: `WEB_FETCH_MODE=off` now drops only
+  linked web/asset images (body images, attachments, Drive/OneDrive/Box still work). Every
+  `email_media`/`email_links` row stores `place_*` (zone top/middle/bottom, align, container,
+  section, caption, confidence) from `msme/receive/placement.py` — database only, new runs only;
+  **345 tests pass**. Live batch rows 440–444 added 58 media + 107 links; single-cell stacking bug
+  fixed after the batch (`docs/operations/RECEIVE-RUN-2026-11-27-five-emails.md`).
+- **Receive collection station (2026-11-21, `T-059`/`D48`, closed 2026-11-26)**: `_run_pipeline` was
+  1,350 lines; source fetching lives in `msme/receive/collect.py` (`Collection`), pipeline is 1,073 lines,
+  one `inventory_kwargs` replaces the three 14-arg inventory calls; **317 tests pass**. Live proof:
+  5 real emails on 2026-11-26 (rows 428–432), every trace has `collect` + `assets`; T-058 inventory
+  now writes (`email_links` 96, `email_media` 46); Drive kits also export **Google-native Docs**
+  (`D23`, 2026-11-26 — 100 MIYE re-run row 434, ACCEPT 90).
+- **Body/web images (2026-11-26)**: `data/settings.json` now has `WEB_FETCH_MODE=probe`. With `off`, the
+  body-image, web-page and asset-link stages are all skipped (`D28`) — that is why PMG said "no images".
+  Re-run row 435: 2 body photos + 4 web images, ready 98, **EDITOR REVIEW 63**.
+- **Deployment (2026-11-26)**: the app runs as Docker `msme-service`; the source is **not** hot-reloaded —
+  after a code change rebuild (`docker compose up -d --build`) or the live app keeps the old code. The
+  previous image was from 2026-11-10 and lacked `collect.py` and the T-058 columns; rebuilt and the DB
+  migrated by `init_db()` at startup.
 - Three-stage AI_News web service: **receive → filter → repurpose** (`run.py` starts one combined app on :8899).
 - **Cost page + Config (2026-11-07)**: `/ai-model.html` is the admin **Cost** page (cards + a
   per-email chain table paginated **20 rows** from `/api/costs.json`); `/config.html` has

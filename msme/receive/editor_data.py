@@ -10,6 +10,7 @@
 # calls   : db, config, json/os/pathlib
 # called  : dashboard.py
 # amend   : do not expose secrets; stage order is receive → readiness → filter → draft → publish.
+#           `data/editor_hidden.json` can hide message ids from this list (never deletes rows).
 #           Test: GET /api/editor/articles after a run.
 # =============================================================================
 """Build the MSME editor item list and stage detail from existing stores."""
@@ -31,6 +32,24 @@ STAGE_LABEL = {
     "received": "Received",
 }
 STAGE_ORDER = ("receive", "readiness", "filter", "repurpose", "publish")
+
+
+def _hidden_path():
+    """`data/editor_hidden.json` sits beside the SQLite file (a runtime file, not code)."""
+    return os.path.join(os.path.dirname(config.SQLITE_PATH) or ".", "editor_hidden.json")
+
+
+def _hidden_message_ids():
+    """Message ids the editor must not list: {"message_ids": ["..."]} in editor_hidden.json.
+
+    Example:
+        {"message_ids": ["1a20f9c11b41549c"]}   # an automated service notice
+    """
+    try:
+        data = json.loads(Path(_hidden_path()).read_text(encoding="utf-8")) or {}
+        return {str(x).strip() for x in (data.get("message_ids") or []) if str(x).strip()}
+    except Exception:
+        return set()
 
 
 def _latest(rows, key):
@@ -252,6 +271,7 @@ def build_items():
     prs = _latest(db.list_pipeline_results(limit=1000), lambda r: r.get("email_id"))
     reps = _repurpose_meta()
     accept = _accept_threshold()
+    hidden = _hidden_message_ids()
     counts = {}
     for r in rows:
         k = r.get("threadId") or r.get("subject") or str(r.get("id"))
@@ -262,12 +282,14 @@ def build_items():
         if key in seen:
             continue
         seen.add(key)
+        if str(r.get("messageId") or "") in hidden:
+            continue
         run = runs.get(key) or {}
         pr = prs.get(key) or {}
         out.append(_item_for(r, run, pr, reps.get(str(r.get("id"))), counts.get(key, 1), accept))
     # Runs that failed before a checklist row existed still count as received email.
     for email_id, run in runs.items():
-        if email_id in seen or not email_id:
+        if email_id in seen or not email_id or email_id in hidden:
             continue
         if (run.get("status") or "") not in ("error", "ai_error", "needs_human"):
             continue

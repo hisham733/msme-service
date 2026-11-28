@@ -1,0 +1,24 @@
+2- trnscrypt 
+3- code workflow + skill flow of the rules if u need JEV or opencode + db to log it and version 
+1- db for teh crolaer to luck everything 
+
+
+
+
+
+
+
+
+
+wpd
+yeild 
+kpi
+batch traser
+send schadule تم
+
+
+telegram maintanace 
+
+pussh the new image to ef تم
+check change pack then push to ef تم
+FIX TEH BATCH TRACER TO SHOW THE CORRECT BATCH AFTER MOVING THE DATA 

@@ -80,6 +80,21 @@ def init_db():
         )
         """
     )
+    # The stage trace. Also created lazily by save/list_pipeline_result for old files;
+    # creating it here means a fresh database has the full 22-table schema (D50).
+    c.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pipeline_results (
+            run_id TEXT PRIMARY KEY,
+            email_id TEXT,
+            subject TEXT,
+            status TEXT,
+            stages TEXT,
+            row TEXT,
+            created_at TEXT
+        )
+        """
+    )
     # add model column if it doesn't exist (migration)
     try:
         cols = [r[1] for r in c.execute("PRAGMA table_info(runs)")]
@@ -140,6 +155,29 @@ def init_db():
             c.execute(f"CREATE INDEX IF NOT EXISTS {_idx} ON email_links({_col})")
         except Exception:
             pass
+    # T-058: a complete link inventory (scope='all') alongside the curated rows
+    # (scope='picked'). Old rows get 'picked' so every existing reader is unchanged.
+    try:
+        lcols = [r[1] for r in c.execute("PRAGMA table_info(email_links)")]
+        for _col, _typ in (
+            ("scope", "TEXT DEFAULT 'picked'"), ("raw_url", "TEXT"), ("final_url", "TEXT"),
+            ("scheme", "TEXT"), ("host", "TEXT"), ("path", "TEXT"), ("anchor_text", "TEXT"),
+            ("role", "TEXT"), ("context", "TEXT"),
+            ("is_tracker", "INTEGER DEFAULT 0"), ("is_social", "INTEGER DEFAULT 0"),
+            ("is_unsubscribe", "INTEGER DEFAULT 0"), ("is_asset", "INTEGER DEFAULT 0"),
+            ("resolved", "INTEGER DEFAULT 0"),
+            ("place_index", "INTEGER"), ("place_total", "INTEGER"),
+            ("place_ratio", "REAL"), ("place_zone", "TEXT"),
+            ("place_align", "TEXT"), ("place_container", "TEXT"),
+            ("place_section", "TEXT"), ("place_near_text", "TEXT"),
+            ("place_confidence", "TEXT"),
+        ):
+            if _col not in lcols:
+                c.execute(f"ALTER TABLE email_links ADD COLUMN {_col} {_typ}")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_email_links_msg_scope ON email_links(message_id, scope)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_email_links_role ON email_links(role)")
+    except Exception:
+        pass
     c.execute(
         """
         CREATE TABLE IF NOT EXISTS email_media (
@@ -163,6 +201,27 @@ def init_db():
     )
     try:
         c.execute("CREATE INDEX IF NOT EXISTS idx_email_media_msg ON email_media(message_id)")
+    except Exception:
+        pass
+    # T-058: every image occurrence (scope='all') beside the curated set (scope='picked').
+    try:
+        mcols = [r[1] for r in c.execute("PRAGMA table_info(email_media)")]
+        for _col, _typ in (
+            ("scope", "TEXT DEFAULT 'picked'"), ("src", "TEXT"), ("mime", "TEXT"),
+            ("location", "TEXT"), ("is_tracking", "INTEGER DEFAULT 0"),
+            ("is_signature", "INTEGER DEFAULT 0"), ("is_inline", "INTEGER DEFAULT 0"),
+            ("cid", "TEXT"), ("reason", "TEXT"), ("dims_source", "TEXT"),
+            ("alt", "TEXT"), ("title", "TEXT"),
+            ("place_index", "INTEGER"), ("place_total", "INTEGER"),
+            ("place_ratio", "REAL"), ("place_zone", "TEXT"),
+            ("place_align", "TEXT"), ("place_container", "TEXT"),
+            ("place_section", "TEXT"), ("place_near_text", "TEXT"),
+            ("place_confidence", "TEXT"),
+        ):
+            if _col not in mcols:
+                c.execute(f"ALTER TABLE email_media ADD COLUMN {_col} {_typ}")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_email_media_msg_scope ON email_media(message_id, scope)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_email_media_source ON email_media(source)")
     except Exception:
         pass
     c.execute(
@@ -858,37 +917,51 @@ def save_checklist(row):
 
 
 def save_email_link(checklist_id, message_id, subject, meta):
-    """Insert one N-3/N-4 link (report/speech/source) for an email.
+    """Insert one curated link (report/speech/source) for an email.
 
     `meta` carries the detector output: linkType, url, source, anchor, confidence,
-    candidates. A re-run deletes the same (message_id, link_type) row first so the
-    table keeps one current row per kind. Returns True on success.
+    candidates. A re-run deletes the same (message_id, link_type, scope='picked')
+    row first so the table keeps one current row per kind. Returns True on success.
     """
     meta = meta or {}
     link_type = str(meta.get("linkType") or meta.get("articleType") or "report").lower()
     cands = meta.get("reportCandidates") or meta.get("candidates") or []
     if not isinstance(cands, str):
         cands = json.dumps(cands)
+    url = meta.get("url") or ""
     c = _connect()
     try:
         c.execute(
             """CREATE TABLE IF NOT EXISTS email_links (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT, checklist_id INTEGER,
                 link_type TEXT, url TEXT, source TEXT, anchor TEXT, confidence REAL,
-                is_primary INTEGER DEFAULT 0, candidates_json TEXT, created_at TEXT)"""
+                is_primary INTEGER DEFAULT 0, candidates_json TEXT, created_at TEXT,
+                scope TEXT DEFAULT 'picked', raw_url TEXT, final_url TEXT, scheme TEXT,
+                host TEXT, path TEXT, anchor_text TEXT, role TEXT, context TEXT,
+                is_tracker INTEGER DEFAULT 0, is_social INTEGER DEFAULT 0,
+                is_unsubscribe INTEGER DEFAULT 0, is_asset INTEGER DEFAULT 0,
+                resolved INTEGER DEFAULT 0, place_index INTEGER, place_total INTEGER,
+                place_ratio REAL, place_zone TEXT, place_align TEXT,
+                place_container TEXT, place_section TEXT, place_near_text TEXT,
+                place_confidence TEXT)"""
         )
         if message_id:
-            c.execute("delete from email_links where message_id=? and link_type=?",
-                      (message_id, link_type))
+            c.execute(
+                "delete from email_links where message_id=? and link_type=? "
+                "and coalesce(scope,'picked')='picked'",
+                (message_id, link_type))
         c.execute(
             """insert into email_links
                (message_id, checklist_id, link_type, url, source, anchor, confidence,
-                is_primary, candidates_json, created_at)
-               values (?,?,?,?,?,?,?,?,?,?)""",
-            (message_id or "", checklist_id, link_type, meta.get("url") or "",
+                is_primary, candidates_json, created_at, scope, raw_url, final_url,
+                anchor_text, role, place_zone, place_container, place_confidence)
+               values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (message_id or "", checklist_id, link_type, url,
              meta.get("source") or meta.get("detectedBy") or "", meta.get("anchor") or "",
              meta.get("confidence"), 1, cands,
-             datetime.now(timezone.utc).isoformat()),
+             datetime.now(timezone.utc).isoformat(), "picked", url, url,
+             meta.get("anchor") or "", link_type,
+             link_type, f"{link_type} link", "high"),
         )
         c.commit()
         return True
@@ -896,15 +969,83 @@ def save_email_link(checklist_id, message_id, subject, meta):
         c.close()
 
 
-def list_email_links(message_id):
-    """All link rows for one email (dicts)."""
+def save_email_link_index(message_id, checklist_id, rows):
+    """Replace the complete link inventory for one email (scope='all')."""
+    rows = rows or []
     c = _connect()
     try:
-        rows = c.execute("select * from email_links where message_id=? order by id",
-                         (message_id or "",)).fetchall()
+        if message_id:
+            c.execute("delete from email_links where message_id=? and scope='all'",
+                      (message_id,))
+        now = datetime.now(timezone.utc).isoformat()
+        for r in rows:
+            url = r.get("final_url") or r.get("raw_url") or r.get("url") or ""
+            c.execute(
+                """insert into email_links
+                   (message_id, checklist_id, link_type, url, source, anchor, confidence,
+                    is_primary, candidates_json, created_at, scope, raw_url, final_url,
+                    scheme, host, path, anchor_text, role, context, is_tracker,
+                    is_social, is_unsubscribe, is_asset, resolved,
+                    place_index, place_total, place_ratio, place_zone, place_align,
+                    place_container, place_section, place_near_text, place_confidence)
+                   values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (message_id or "", checklist_id, r.get("link_type") or "",
+                 url, r.get("source") or "", r.get("anchor_text") or "",
+                 r.get("confidence"), 0, r.get("candidates_json") or "[]", now,
+                 "all", r.get("raw_url") or "", r.get("final_url") or "",
+                 r.get("scheme") or "", r.get("host") or "", r.get("path") or "",
+                 r.get("anchor_text") or "", r.get("role") or "",
+                 r.get("context") or "", 1 if r.get("is_tracker") else 0,
+                 1 if r.get("is_social") else 0, 1 if r.get("is_unsubscribe") else 0,
+                 1 if r.get("is_asset") else 0, 1 if r.get("resolved") else 0,
+                 r.get("place_index"), r.get("place_total"), r.get("place_ratio"),
+                 r.get("place_zone") or "", r.get("place_align") or "",
+                 r.get("place_container") or "", r.get("place_section") or "",
+                 r.get("place_near_text") or "", r.get("place_confidence") or ""),
+            )
+        c.commit()
+        return len(rows)
+    finally:
+        c.close()
+
+
+def list_email_links(message_id, scope="picked"):
+    """Link rows for one email; default is the curated set. `scope=None` reads all."""
+    c = _connect()
+    try:
+        if scope is None:
+            rows = c.execute("select * from email_links where message_id=? order by id",
+                             (message_id or "",)).fetchall()
+        else:
+            rows = c.execute(
+                "select * from email_links where message_id=? "
+                "and coalesce(scope,'picked')=? order by id",
+                (message_id or "", scope)).fetchall()
         return [dict(r) for r in rows]
     except Exception:
         return []
+    finally:
+        c.close()
+
+
+def attach_assets_to_checklist(message_id, checklist_id):
+    """Fill checklist_id on the inventory rows once the checklist row exists."""
+    if not message_id or not checklist_id:
+        return 0
+    c = _connect()
+    try:
+        n = 0
+        for table in ("email_links", "email_media"):
+            try:
+                cur = c.execute(
+                    f"update {table} set checklist_id=? where message_id=? "
+                    "and (checklist_id is null or checklist_id='')",
+                    (checklist_id, message_id))
+                n += cur.rowcount or 0
+            except Exception:
+                continue
+        c.commit()
+        return n
     finally:
         c.close()
 
@@ -920,7 +1061,7 @@ def primary_links(message_id):
 
 
 def save_email_media(checklist_id, message_id, rows):
-    """Replace the media index for one email (one row per collected image/logo)."""
+    """Replace the curated media index for one email (scope='picked')."""
     rows = rows or []
     c = _connect()
     try:
@@ -929,21 +1070,41 @@ def save_email_media(checklist_id, message_id, rows):
                 id INTEGER PRIMARY KEY AUTOINCREMENT, message_id TEXT, checklist_id INTEGER,
                 name TEXT, kind TEXT, source TEXT, role TEXT, path TEXT,
                 width INTEGER, height INTEGER, bytes INTEGER, sha1 TEXT,
-                usable INTEGER, chosen INTEGER, created_at TEXT)"""
+                usable INTEGER, chosen INTEGER, created_at TEXT,
+                scope TEXT DEFAULT 'picked', src TEXT, mime TEXT, location TEXT,
+                is_tracking INTEGER DEFAULT 0, is_signature INTEGER DEFAULT 0,
+                is_inline INTEGER DEFAULT 0, cid TEXT, reason TEXT, dims_source TEXT,
+                alt TEXT, title TEXT, place_index INTEGER, place_total INTEGER,
+                place_ratio REAL, place_zone TEXT, place_align TEXT, place_container TEXT,
+                place_section TEXT, place_near_text TEXT, place_confidence TEXT)"""
         )
         if message_id:
-            c.execute("delete from email_media where message_id=?", (message_id,))
+            c.execute(
+                "delete from email_media where message_id=? "
+                "and coalesce(scope,'picked')='picked'", (message_id,))
         now = datetime.now(timezone.utc).isoformat()
         for r in rows:
             c.execute(
                 """insert into email_media
                    (message_id, checklist_id, name, kind, source, role, path, width, height,
-                    bytes, sha1, usable, chosen, created_at)
-                   values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    bytes, sha1, usable, chosen, created_at, scope, src, mime, location,
+                    is_tracking, is_signature, is_inline, cid, reason, dims_source, alt, title,
+                    place_index, place_total, place_ratio, place_zone, place_align,
+                    place_container, place_section, place_near_text, place_confidence)
+                   values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (message_id or "", checklist_id, r.get("name") or "", r.get("kind") or "",
                  r.get("source") or "", r.get("role") or "", r.get("path") or "",
                  r.get("width"), r.get("height"), r.get("bytes"), r.get("sha1") or "",
-                 1 if r.get("usable") else 0, 1 if r.get("chosen") else 0, now),
+                 1 if r.get("usable") else 0, 1 if r.get("chosen") else 0, now,
+                 "picked", r.get("src") or "", r.get("mime") or "",
+                 r.get("location") or "", 1 if r.get("is_tracking") else 0,
+                 1 if r.get("is_signature") else 0, 1 if r.get("is_inline") else 0,
+                 r.get("cid") or "", r.get("reason") or "", r.get("dims_source") or "",
+                 r.get("alt") or "", r.get("title") or "",
+                 r.get("place_index"), r.get("place_total"), r.get("place_ratio"),
+                 r.get("place_zone") or "", r.get("place_align") or "",
+                 r.get("place_container") or "", r.get("place_section") or "",
+                 r.get("place_near_text") or "", r.get("place_confidence") or ""),
             )
         c.commit()
         return len(rows)
@@ -951,12 +1112,56 @@ def save_email_media(checklist_id, message_id, rows):
         c.close()
 
 
-def list_email_media(message_id):
-    """All media rows for one email (dicts)."""
+def save_email_image_index(message_id, checklist_id, rows):
+    """Replace the complete image inventory for one email (scope='all')."""
+    rows = rows or []
     c = _connect()
     try:
-        rows = c.execute("select * from email_media where message_id=? order by id",
-                         (message_id or "",)).fetchall()
+        if message_id:
+            c.execute("delete from email_media where message_id=? and scope='all'",
+                      (message_id,))
+        now = datetime.now(timezone.utc).isoformat()
+        for r in rows:
+            c.execute(
+                """insert into email_media
+                   (message_id, checklist_id, name, kind, source, role, path, width, height,
+                    bytes, sha1, usable, chosen, created_at, scope, src, mime, location,
+                    is_tracking, is_signature, is_inline, cid, reason, dims_source, alt, title,
+                    place_index, place_total, place_ratio, place_zone, place_align,
+                    place_container, place_section, place_near_text, place_confidence)
+                   values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (message_id or "", checklist_id, r.get("name") or "", r.get("kind") or "",
+                 r.get("source") or "", r.get("role") or "", r.get("path") or "",
+                 r.get("width"), r.get("height"), r.get("bytes"), r.get("sha1") or "",
+                 1 if r.get("usable") else 0, 0, now,
+                 "all", r.get("src") or "", r.get("mime") or "",
+                 r.get("location") or "", 1 if r.get("is_tracking") else 0,
+                 1 if r.get("is_signature") else 0, 1 if r.get("is_inline") else 0,
+                 r.get("cid") or "", r.get("reason") or "", r.get("dims_source") or "",
+                 r.get("alt") or "", r.get("title") or "",
+                 r.get("place_index"), r.get("place_total"), r.get("place_ratio"),
+                 r.get("place_zone") or "", r.get("place_align") or "",
+                 r.get("place_container") or "", r.get("place_section") or "",
+                 r.get("place_near_text") or "", r.get("place_confidence") or ""),
+            )
+        c.commit()
+        return len(rows)
+    finally:
+        c.close()
+
+
+def list_email_media(message_id, scope="picked"):
+    """Media rows for one email; default is the curated set. `scope=None` reads all."""
+    c = _connect()
+    try:
+        if scope is None:
+            rows = c.execute("select * from email_media where message_id=? order by id",
+                             (message_id or "",)).fetchall()
+        else:
+            rows = c.execute(
+                "select * from email_media where message_id=? "
+                "and coalesce(scope,'picked')=? order by id",
+                (message_id or "", scope)).fetchall()
         return [dict(r) for r in rows]
     except Exception:
         return []
@@ -1043,10 +1248,10 @@ def list_checklist():
                        f.weighted as filterWeighted, f.gate as filterGate,
                        f.confidence as filterConfidence, f.error as filterError,
                        f.verdict as filterVerdict, f.created_at as filteredAt,
-                       (select url from email_links where message_id=c.messageId and link_type='report' limit 1) as reportUrl,
-                       (select url from email_links where message_id=c.messageId and link_type='speech' limit 1) as speechUrl,
-                       (select count(*) from email_media where message_id=c.messageId) as mediaCount,
-                       (select count(*) from email_media where message_id=c.messageId and source='gallery') as galleryMedia
+                       (select url from email_links where message_id=c.messageId and link_type='report' and coalesce(scope,'picked')='picked' limit 1) as reportUrl,
+                       (select url from email_links where message_id=c.messageId and link_type='speech' and coalesce(scope,'picked')='picked' limit 1) as speechUrl,
+                       (select count(*) from email_media where message_id=c.messageId and coalesce(scope,'picked')='picked') as mediaCount,
+                       (select count(*) from email_media where message_id=c.messageId and source='gallery' and coalesce(scope,'picked')='picked') as galleryMedia
                 from checklist c
                 left join emails e on e.message_id = c.messageId
                 left join filter_results f on f.id = (

@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from msme import config
-from msme.receive import extract, pipeline, web_fetch
+from msme.receive import collect, extract, pipeline, web_fetch
 
 
 def _png(width, height):
@@ -115,8 +115,8 @@ class CandidateTests(unittest.TestCase):
                            "Finnfund signs a senior loan agreement with EVF. " * 20}
         agenda = {"source": "drive_link", "name": "Agenda.docx",
                   "text": "Agenda programme schedule invitation. " * 30}
-        self.assertGreater(pipeline._candidate_score("Finnfund signs loan with EVF", release),
-                           pipeline._candidate_score("Finnfund signs loan with EVF", agenda))
+        self.assertGreater(collect.candidate_score("Finnfund signs loan with EVF", release),
+                           collect.candidate_score("Finnfund signs loan with EVF", agenda))
 
     def test_rank_keeps_chosen_attachment(self):
         subject = "Finnfund signs senior loan agreement with EVF"
@@ -124,17 +124,17 @@ class CandidateTests(unittest.TestCase):
                   "text": "Short cover note. " * 30}
         better = {"source": "web_link", "name": "Release",
                   "text": "FOR IMMEDIATE RELEASE\n\nKUALA LUMPUR - Finnfund signs a loan. " * 40}
-        top = pipeline._rank_candidates(subject, [better, chosen], chosen["text"])
+        top = collect.rank_candidates(subject, [better, chosen], chosen["text"])
         self.assertTrue(any(c["text"] == chosen["text"] for c in top))
 
     def test_trusted_links_drops_hallucinated_decision_link(self):
         model = {"linksFound": ["https://news.example.com/release"]}
-        self.assertEqual(pipeline._trusted_links(model, "https://evil.example/x"),
+        self.assertEqual(collect.trusted_links_of(model, "https://evil.example/x"),
                          ["https://news.example.com/release"])
 
     def test_trusted_links_keeps_decision_link_present_in_email(self):
         model = {"linksFound": ["https://news.example.com/release"]}
-        self.assertEqual(pipeline._trusted_links(model, "https://news.example.com/release"),
+        self.assertEqual(collect.trusted_links_of(model, "https://news.example.com/release"),
                          ["https://news.example.com/release"])
 
 
@@ -153,6 +153,57 @@ class WebSourceTests(unittest.TestCase):
         self.assertFalse(web_fetch.is_article_url("https://www.linkedin.com/posts/x"))
         self.assertFalse(web_fetch.is_article_url(
             "https://drive.google.com/drive/folders/abc"))
+
+
+class _FakeResponse:
+    def __init__(self, data, ctype="image/png"):
+        self._data = data
+        self.headers = {"Content-Type": ctype}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self, n=-1):
+        return self._data if n is None or n < 0 else self._data[:n]
+
+
+class WebModeBodyImageTests(unittest.TestCase):
+    """D53: WEB_FETCH_MODE=off drops web/asset links but keeps body images."""
+
+    def test_off_still_collects_body_images(self):
+        from unittest.mock import patch
+        png = _png(800, 600)
+        model = {
+            "subject": "Body image test", "attachments": [], "linksFound": [],
+            "linkTexts": {}, "bodyImageUrls": ["https://x.com/hero.png"],
+            "bodyHtml": '<p><img src="https://x.com/hero.png" alt="Hero"></p>',
+        }
+        with patch.object(collect.urllib.request, "urlopen",
+                          return_value=_FakeResponse(png)):
+            c = collect.run(model, {}, web_allowed=False, web_mode="off")
+        self.assertIn("bodyphoto-1.png", c.body_pics)
+        place = c.body_place["bodyphoto-1.png"]
+        self.assertTrue(place["place_zone"])
+        self.assertEqual(place["place_container"], "body")
+
+    def test_off_stage_trace_is_not_skipped(self):
+        from unittest.mock import patch
+        png = _png(800, 600)
+        model = {
+            "subject": "Body image test", "attachments": [], "linksFound": [],
+            "linkTexts": {}, "bodyImageUrls": ["https://x.com/hero.png"],
+            "bodyHtml": "",
+        }
+        stages = {}
+        with patch.object(collect.urllib.request, "urlopen",
+                          return_value=_FakeResponse(png)):
+            collect.run(model, {}, stages=stages, web_allowed=False, web_mode="off")
+        self.assertEqual(stages["body_images"]["status"], "done")
+        self.assertEqual(stages["web_fetch"]["status"], "skipped")
+        self.assertEqual(stages["asset_link"]["status"], "skipped")
 
 
 if __name__ == "__main__":

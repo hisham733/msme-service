@@ -52,6 +52,28 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(any(e["stage"] == "run" and e["status"] == "started" for e in events))
         self.assertTrue(any(e["stage"] == "run" and e["status"] == "validated" for e in events))
 
+    def test_folder_status_and_rerun_rule(self):
+        folder = self.inbox / "A"
+        self.assertEqual(runner.folder_status("A"), "pending")
+        self.assertFalse(runner.rerun_allowed("pending"))
+        self.assertIsNone(runner.folder_status("no-such-folder"))
+
+        (folder / "draft.md").write_text("## Title\n\nDraft.\n", encoding="utf-8")
+        manifest.write(str(folder), status="HOLD", validator={"ok": False})
+        self.assertEqual(runner.folder_status("A"), "HOLD")
+        self.assertTrue(runner.rerun_allowed("HOLD"))
+        self.assertTrue(runner.rerun_allowed("validate-failed"))
+        self.assertFalse(runner.rerun_allowed("validated"))
+        self.assertFalse(runner.rerun_allowed("rendered"))
+        self.assertFalse(runner.rerun_allowed(""))
+
+    def test_validated_folder_is_not_rerunnable(self):
+        folder = self.inbox / "A"
+        (folder / "draft.md").write_text("## Title\n\nDraft.\n", encoding="utf-8")
+        manifest.write(str(folder), status="validated", validator={"ok": True})
+        # No rendered pages, so the folder contract calls it drafted; either way, not stuck.
+        self.assertFalse(runner.rerun_allowed(runner.folder_status("A")))
+
     def test_pending_folder_is_the_one_without_a_draft(self):
         self.assertEqual([i["folder"] for i in runner.pending_folders()], ["A"])
         (self.inbox / "A" / "draft.md").write_text("## Title\n\nDraft.\n", encoding="utf-8")

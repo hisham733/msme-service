@@ -309,7 +309,7 @@ CI count (currently **149 tests**).
 
 ---
 
-## 7. Tools — `tools/` (10)
+## 7. Tools — `tools/` (11)
 
 None of these are imported by the app.
 
@@ -325,6 +325,7 @@ None of these are imported by the app.
 | `reorganize_archive.py` | sorts `all_emails/` into date buckets (D26, already ran) | `python3 tools/reorganize_archive.py --apply` | you cannot re-sort a future archive |
 | `drive_folder4.py` | publishes 20 articles to Drive `Email_Articles/4` (T-041) | `python3 tools/drive_folder4.py --select` | lose that one-off Drive publisher |
 | `learn_jev_way.py` | learns the best wording per question from `docs/article-records.json` | `python3 tools/learn_jev_way.py` | lose the offline wording learner (the Lab can still edit wording) |
+| `build_database_diagram.py` | renders `docs/workflow/database-schema.{dot,svg,png}` from the live schema (D50) | `python3 tools/build_database_diagram.py` | the column map in `DATABASE.md` goes stale after a schema change |
 
 ---
 

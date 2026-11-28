@@ -44,6 +44,11 @@ def save_checklist(row):
     except Exception as e:
         print(f"[checklist] sqlite save failed: {e}")
         return
+    # T-058: the full link/image inventory is saved before this row exists; attach it now.
+    try:
+        db.attach_assets_to_checklist(row.get("messageId", ""), checklist_id)
+    except Exception as e:
+        print(f"[checklist] asset attach failed: {e}")
     # N-3/N-4: persist the captured link + the media index (outside the 14-col contract).
     try:
         link = row.get("_link")

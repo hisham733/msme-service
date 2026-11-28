@@ -167,12 +167,20 @@ def archive_email(model, article_text, article_name, email_images, email_origina
 
     # drive media kit originals (PDF/DOCX downloaded into originals/)
     if drive_originals and drive:
-        from msme.receive.drive_fetch import _download
+        from msme.receive.drive_fetch import _download, fetch_file
         for doc in drive_originals:
             try:
-                data = _download(drive, doc.get("id"))
+                mime = doc.get("mimeType") or ""
+                if doc.get("googleNative") or mime.startswith("application/vnd.google-apps"):
+                    # Google-native files have no media bytes: export them (text / PDF / PNG).
+                    one = fetch_file(doc.get("id"))
+                    data = (one.get("bytes") or b"") if one.get("ok") else b""
+                    name = one.get("name") or doc.get("name") or "doc"
+                else:
+                    data = _download(drive, doc.get("id"))
+                    name = doc.get("name") or "doc"
                 if data:
-                    _save(doc.get("name") or "doc", data, "originals")
+                    _save(name, data, "originals")
                     uploaded["originals"] += 1
             except Exception as e:
                 print(f"[archive] drive original copy failed {doc.get('name')}: {e}")

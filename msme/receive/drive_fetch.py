@@ -259,6 +259,38 @@ def fetch_media_kit(folder_id, max_depth=5):
             cid = child.get("id")
             if mime == "application/vnd.google-apps.folder":
                 stack.append((cid, depth + 1))
+            elif mime.startswith("application/vnd.google-apps"):
+                # A Google-native file inside a folder (Doc/Slides/Sheet/Drawing).
+                # It has no downloadable bytes, so export it exactly like a direct
+                # Google Doc link does (D23). Without this, a kit that keeps the
+                # release as a Google Doc looked empty (100 MIYE, 2026-11-26).
+                one = fetch_file(cid)
+                if not one.get("ok"):
+                    print(f"[drive] google file {name} not used: {one.get('reason')}")
+                    continue
+                gname = one.get("name") or name
+                gmime = one.get("mimeType") or mime
+                originals.append({"name": gname, "id": cid, "mimeType": gmime,
+                                  "googleNative": True})
+                if gmime.startswith("image/"):
+                    images.append({"name": gname, "id": cid, "mimeType": gmime,
+                                   "size": len(one.get("bytes") or b"")})
+                else:
+                    text = (one.get("text") or "").strip()
+                    if text:
+                        media_kit.append({"name": gname, "text": one["text"]})
+                    cinfo = one.get("imageInfo") or {}
+                    if cinfo.get("has_image"):
+                        any_embedded = True
+                        doc_image_details.append({
+                            "file": gname, "hasImage": True,
+                            "images": cinfo.get("images") or [],
+                            "truncated": cinfo.get("truncated", False),
+                        })
+                    if cinfo.get("has_logo"):
+                        doc_logos = True
+                    if cinfo.get("has_photo"):
+                        doc_photos = True
             elif mime.startswith("image/"):
                 images.append({"name": name, "id": cid, "mimeType": mime, "size": int(child.get("size", 0) or 0)})
             elif mime in (
@@ -289,12 +321,14 @@ def fetch_media_kit(folder_id, max_depth=5):
                     media_kit.append({"name": name, "text": text})
     # Cap images to the largest N (highest resolution) to bound downloads.
     images_truncated = len(images) > MAX_DRIVE_IMAGES
+    images_all = list(images)                    # T-058: full metadata inventory
     images.sort(key=lambda i: int(i.get("size", 0) or 0), reverse=True)
     images = images[:MAX_DRIVE_IMAGES]
 
     return {
         "mediaKit": media_kit,
         "images": images,
+        "imagesAll": images_all,
         "imagesTruncated": images_truncated,
         "originals": originals,
         "docHasEmbeddedImage": any_embedded,

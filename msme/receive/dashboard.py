@@ -147,7 +147,32 @@ def api_repurpose_status():
 
 @app.post("/api/repurpose/run")
 def api_repurpose_run(folder: str = ""):
+    """Run the next pending folder, or re-run a folder stuck at validation.
+
+    A named folder is only accepted when its folder-contract status is HOLD or
+    validate-failed; a validated/rendered/pending folder is refused (409) so a
+    good draft is never overwritten by accident.
+    """
     from msme.repurpose import runner
+    if folder:
+        if "/" in folder or "\\" in folder or folder in (".", ".."):
+            return JSONResponse({"started": False, "error": "invalid folder name"},
+                                status_code=400)
+        status = runner.folder_status(folder)
+        if status is None:
+            return JSONResponse({"started": False, "error": "folder not found in the inbox"},
+                                status_code=404)
+        if not runner.rerun_allowed(status):
+            return JSONResponse(
+                {
+                    "started": False,
+                    "status": status,
+                    "error": (f"'{folder}' is not stuck at validation "
+                              f"(status: {status or 'unknown'}) — re-run is only for HOLD or "
+                              "validate-failed."),
+                },
+                status_code=409,
+            )
     started = runner.trigger(folder or None)
     return {"started": started, **runner.status()}
 
@@ -703,6 +728,57 @@ def api_editor_article(thread_id: str):
     if not item:
         return {"error": "not found"}
     return item
+
+
+def _preview_url(url, is_tracker=False):
+    """Short, token-safe preview for tracker/very long URLs (T-058 API)."""
+    url = str(url or "")
+    if not url:
+        return ""
+    low = url.lower()
+    if not is_tracker and len(url) <= 120:
+        return url
+    try:
+        from urllib.parse import urlparse
+        p = urlparse(url)
+        if is_tracker:
+            return f"{p.scheme}://{p.hostname}/…" if p.scheme else url[:40] + "…"
+        base = f"{p.scheme}://{p.hostname}{p.path}" if p.scheme else url.split("?")[0]
+        return base + ("?…" if p.query else ("…" if len(url) > 120 else ""))
+    except Exception:
+        return url[:100] + "…"
+
+
+@app.get("/api/editor/links")
+def api_editor_links(message_id: str, scope: str = "all",
+                     link_type: str = "", role: str = ""):
+    """T-058: every link found in one email. scope=all|picked|any."""
+    sc = None if scope == "any" else (scope or "all")
+    rows = db.list_email_links(message_id, scope=sc)
+    if link_type:
+        rows = [r for r in rows if (r.get("link_type") or "") == link_type]
+    if role:
+        rows = [r for r in rows if (r.get("role") or "") == role]
+    for r in rows:
+        r["raw_url_preview"] = _preview_url(r.get("raw_url") or r.get("url"),
+                                            r.get("is_tracker"))
+        r["final_url_preview"] = _preview_url(r.get("final_url"), r.get("is_tracker"))
+    return {"message_id": message_id, "scope": scope or "all",
+            "count": len(rows), "items": rows}
+
+
+@app.get("/api/editor/images")
+def api_editor_images(message_id: str, scope: str = "all",
+                      source: str = "", kind: str = ""):
+    """T-058: every image found in one email. scope=all|picked|any."""
+    sc = None if scope == "any" else (scope or "all")
+    rows = db.list_email_media(message_id, scope=sc)
+    if source:
+        rows = [r for r in rows if (r.get("source") or "") == source]
+    if kind:
+        rows = [r for r in rows if (r.get("kind") or "") == kind]
+    return {"message_id": message_id, "scope": scope or "all",
+            "count": len(rows), "items": rows}
 
 
 @app.get("/repurpose-site/{path:path}")

@@ -145,7 +145,7 @@ STAGES = [
             "A view-only/refused Drive file or a blocked page → needs_human, never a fake article.",
         ],
         "code": [
-            {"file": "pipeline.py", "symbol": "_load_attachments", "label": "Download attachments"},
+            {"file": "collect.py", "symbol": "load_attachments", "label": "Download attachments"},
             {"file": "extract.py", "symbol": "extract_text_from_bytes", "label": "PDF/DOCX → text"},
             {"file": "drive_fetch.py", "symbol": "fetch_media_kit", "label": "Drive media kit"},
             {"file": "web_fetch.py", "symbol": "fetch_article", "label": "Public article/speech"},
@@ -169,7 +169,7 @@ STAGES = [
             "No article → hasArticle=false and the row is not ready.",
         ],
         "code": [
-            {"file": "pipeline.py", "symbol": "_rank_candidates", "label": "Rank the candidates"},
+            {"file": "collect.py", "symbol": "rank_candidates", "label": "Rank the candidates"},
             {"file": "extract.py", "symbol": "build_extract_user", "label": "Build the AI input"},
             {"file": "extract.py", "symbol": "extract", "label": "Ask the AI"},
         ],

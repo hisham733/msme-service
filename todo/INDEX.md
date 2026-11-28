@@ -16,6 +16,7 @@ _Icons: 🟢 open · 🚧 in progress · ⏳ awaiting user · ⏸️ parked · �
 | T-050 | Merge the repurpose engine into msme-service — one repo, one process, one DB | open | [repurpose, structure, database, deployment] | 2026-11-03 | [🟢 T-050.md](🟢 T-050.md) |
 | T-056 | Repurpose image/link discovery — email_media + email_links (N-3/N-4 data model) | open | [receive, repurpose, database, gallery, engine, ui, docs] | 2026-11-07 | [🟢 T-056.md](🟢 T-056.md) |
 | T-057 | Human "Approve & publish" for borderline (EDITOR REVIEW) articles | open | [filter, receive, repurpose, ui, security, audit] | 2026-11-10 | [🟢 T-057.md](🟢 T-057.md) |
+| T-058 | Collect every link and image per email — full inventory in email_links / email_media | open | [receive, normalize, database, api, docs] | 2026-11-12 | [🟢 T-058.md](🟢 T-058.md) |
 
 ## Parked / closed
 
@@ -70,3 +71,4 @@ _Icons: 🟢 open · 🚧 in progress · ⏳ awaiting user · ⏸️ parked · �
 | T-053 | Enable/disable the Gmail push webhook from the Config page | closed | [config, receive, webhook, ui] | 2026-11-07 | [✅ T-053.md](✅ T-053.md) |
 | T-054 | Add a Config Repurpose tab with runtime engine knobs | closed | [config, repurpose, ui] | 2026-11-07 | [✅ T-054.md](✅ T-054.md) |
 | T-055 | Count the cost of each run from receive to publish | closed | [dashboard, cost, repurpose, receive, filter] | 2026-11-07 | [✅ T-055.md](✅ T-055.md) |
+| T-059 | Receive stage — freeze behaviour, then lift source collection into its own station | closed | [receive, tests, refactor] | 2026-11-21 | [✅ T-059.md](✅ T-059.md) |

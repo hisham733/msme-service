@@ -19,7 +19,7 @@ file is the running order and the narrative.
 1. **Append, don't rewrite.** Add under the right heading, with your initials and the date:
 
    `[MG 2026-10-26] …`, `[HS 2026-10-27] …`. Never delete someone else's line; strike it with
-     `~~…~~` and say why.
+       `~~…~~` and say why.
 2. **An issue is one line + evidence.** Link the file or quote the measurement; "the images are bad" is
 
    not an issue, "9 of 20 published pictures were never delivered (receive_feedback.md)" is.
@@ -107,21 +107,21 @@ it, and keep that link in the published piece.
 1. **Where the report lives — what do we link to?** If the report is an **email attachment**, a
 
    **Google Drive** file, or another cloud store (OneDrive / Box / Dropbox), what URL goes into the
-     published article? If it is only an attachment with no public URL, do we skip the link, upload the
-     file, or ask the sender for a link? Please give one real example.
+       published article? If it is only an attachment with no public URL, do we skip the link, upload the
+       file, or ask the sender for a link? Please give one real example.
 2. **Link or summarise — when?** When do you publish the **link** instead of taking information from
 
    the report into the repurposed article? Does it depend on the **report size/length**, the type of
-     report (insights vs product), or whether the report has an article-worthy story? Please show a
-     short-report and a long-report example.
+       report (insights vs product), or whether the report has an article-worthy story? Please show a
+       short-report and a long-report example.
 3. **Placement — where does the link sit?** At the **end of the body**, inline next to the relevant
 
    paragraph, or on a separate line next to the article? Please show the exact wording/format
-     (e.g. “Read the full report: ”).
+       (e.g. “Read the full report: ”).
 4. **File types — what counts as a report?** Only PDF/DOCX, or also **Excel / CSV / PowerPoint** and
 
    other formats? If the report is a spreadsheet or slide deck, should the pipeline still link it, or
-     skip it?
+       skip it?
 5. **Several links — which one?** When the email offers more than one report URL (e.g. Meltwater and
 
    We Are Social), publish one, all, or the one the sender calls the full report?
@@ -174,13 +174,15 @@ and stops sending the ask email.
 **Rule:** for budget/government emails, the email summary is enough — publish it as written (no
 paraphrase) and keep a link to the minister's speech; if the summary is too skeletal, open the speech
 and process from it.
+exam[le https://mail.google.com/mail/u/0/#search/fwd%3A+budget+2027+pov%3A+where+should+smes+start+with+madani%E2%80%99s+ai+funding%3F/FMfcgzQhWxQjqVSbsWHxgVmqSVMkvtDv]
+
 
 **Questions:**
 
 1. **Summary or speech — when?** When is the email summary “good enough”, and when do you open the
 
    minister's speech? Is it length, the facts it contains, or the sender's instruction? Please give one
-     example of each.
+       example of each.
 2. **As written — how exact?** Publish the summary word-for-word, or the normal near-verbatim
 
    commentary treatment (house formatting, headline/excerpt)? Anything we must never change?
@@ -218,7 +220,7 @@ author is. If the author's visual is missing, ask for it for the banner.
 3. **Treatment — confirm as-is + normal filter.** Publish the contributed text unchanged, with the
 
    byline and category **insights**, no repurpose, but still through the normal filter? Any allowed
-     edits (typos, formatting, headline)?
+       edits (typos, formatting, headline)?
 4. **Author visual — what exactly do you ask for, and in what words?** A headshot, a company logo, or a
 
    banner? Preferred size/format, and where it appears on the page? Please give the sentence you send.
@@ -266,19 +268,19 @@ judged by **editorial form**, not length.
 2. **Paragraph length:** the earlier note said **~56 words**, but 100 posts measure **~40 (releases
 
    ~33)** and the call said **2–3 lines**. Should the engine follow **~2–3 lines (~30–45 words)** or
-     longer (~50–60)?
+       longer (~50–60)?
 3. **Short release:** is a **3-chunk** article acceptable with a warning, or must it always reach 4?
 4. **Features:** confirm that long profiles, interviews, event write-ups, photo essays, explainers and
 
    study features are **exempt** from the 4–5 rule (and 1–3 H2) — and how to tell a feature from a
-     *long press release* (length alone over-counts).
+       *long press release* (length alone over-counts).
 5. **Images:** confirm **6 total** (1 masthead + 5 in-body) and that **1 image is the normal case**.
 6. **Charts in the published article — the APAC case.** The 30-Oct call said a chart goes **in the
 
    body**, never as the masthead. The APAC CEO release had **3 charts** (`image001/004/005`); the
-     engine draft lists all 3 in-body, but the **live article has 0 images/charts** (0 of 100 live pages
-     show a chart). Did MSME expect to add them manually, or should the system publish them? Who uploads
-     the charts — the **editor** or the **system**? Please show the expected article.
+       engine draft lists all 3 in-body, but the **live article has 0 images/charts** (0 of 100 live pages
+       show a chart). Did MSME expect to add them manually, or should the system publish them? Who uploads
+       the charts — the **editor** or the **system**? Please show the expected article.
    - Live: https://www.malaysiasme.com.my/apac-ceos-face-ai-and-geopolitical-pressures-but-are-confident-in-navigating-complexities/
    - Email: https://mail.google.com/mail/u/0/#all/1a15cd202b2900a9
 7. **About sections:** do “About the Study” / “About ” count as H2/chunks, or should they be plain
