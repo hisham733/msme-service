@@ -10,7 +10,7 @@
 #           dimensions, never by file size (D24).
 # pages   : n/a (the row feeds checklist.html)
 # calls   : config, creds, db, decide, collect, extract, normalize, verify, library_update,
-#           gallery; archive / report_link / gov_summary / media_index / asset_collect (lazy)
+#           gallery; archive / report_link / gov_summary / asset_collect (lazy)
 # called  : main.py / dashboard.py `_process_one`, scheduler.py
 # amend   : stage order and row keys are the contract read by the checklist, reports and archive
 #           lookups. A new stage must also call db.save_pipeline_result. Source fetching belongs in
@@ -195,9 +195,10 @@ def _save_asset_inventory(model, *, files=None, media_kit=None, media_kit_source
                           asset_logos=None, drive_file_pics=None, drive_file_logos=None,
                           onedrive_images=None, box_images=None, web_images=None,
                           gallery_logos=None, src_maps=None, archive_dir="",
-                          extra_rows=None, dry_run=False):
-    """T-058: persist the complete image inventory (scope='all') for one email."""
-    if dry_run:
+                          extra_rows=None, dry_run=False, saved=None,
+                          doc_images=None, drive_saved=None, doc_all_images=None):
+    """D56: persist one row per stored image (from the archive manifest)."""
+    if dry_run or saved is None:
         return []
     try:
         from msme.receive import asset_collect
@@ -210,11 +211,25 @@ def _save_asset_inventory(model, *, files=None, media_kit=None, media_kit_source
             drive_file_pics=drive_file_pics, drive_file_logos=drive_file_logos,
             onedrive_images=onedrive_images, box_images=box_images,
             web_images=web_images, gallery_logos=gallery_logos,
-            src_maps=src_maps, archive_dir=archive_dir, extra_rows=extra_rows)
+            src_maps=src_maps, archive_dir=archive_dir, extra_rows=extra_rows,
+            saved=saved, doc_images=doc_images, drive_saved=drive_saved,
+            doc_all_images=doc_all_images)
         db.save_email_image_index(model.get("messageId", ""), None, rows)
         return rows
     except Exception as e:  # noqa: BLE001 — the inventory must not fail the run
         print(f"[pipeline] asset inventory failed: {e}")
+        return []
+
+
+def _save_file_inventory(model, originals_saved=None, dry_run=False):
+    """D60: persist one row per archived non-image original."""
+    if dry_run or not originals_saved:
+        return []
+    try:
+        db.save_email_file_index(model.get("messageId", ""), None, originals_saved)
+        return originals_saved
+    except Exception as e:  # noqa: BLE001 — must not fail the run
+        print(f"[pipeline] file inventory failed: {e}")
         return []
 
 
@@ -815,6 +830,7 @@ def _run_pipeline(service, email_id, model, run_id, dry_run=False, trace=None, c
     folder_id = ""
     folder_url = ""
     local_path = ""
+    uploaded = {}
     if needs_human:
         # The real source was never fetched — do not archive the cover note as
         # if it were an article. The run is marked needs_human instead.
@@ -853,15 +869,18 @@ def _run_pipeline(service, email_id, model, run_id, dry_run=False, trace=None, c
                 model,
                 body_text,
                 article_name,
-                email_images={**files, **embed_images, **box_images, **body_pics, **body_logos,
+                email_images={**files, **box_images, **body_pics, **body_logos,
                              **asset_pics, **asset_logos, **drive_file_pics,
                              **drive_file_logos, **onedrive_images,
                              **web_images, **web_logos, **attachment_logos, **gallery_logos},
                 email_originals={**box_originals, **onedrive_originals},
+                origin_sources={**{n: "box" for n in box_originals},
+                                **{n: "onedrive" for n in onedrive_originals}},
                 drive_images=(media_kit.get("images", []) if (media_kit and media_source == "drive") else []),
                 drive_originals=(media_kit.get("originals", []) if (media_kit and media_source == "drive") else []),
                 drive=creds.drive() if (media_kit and media_source == "drive"
                                         and (media_kit.get("images") or media_kit.get("originals"))) else None,
+                budget=c.budget,
             )
             local_path = folder_path or ""
             stages["archive"] = {
@@ -886,20 +905,25 @@ def _run_pipeline(service, email_id, model, run_id, dry_run=False, trace=None, c
         model, **c.inventory_kwargs(doc_images_detail=doc_images_detail,
                                     gallery_logos=gallery_logos,
                                     archive_dir=local_path),
+        saved=(uploaded or {}).get("saved"),
+        doc_images=(uploaded or {}).get("doc_images"),
+        drive_saved=(uploaded or {}).get("drive_saved"),
         dry_run=dry_run)
+    _files = _save_file_inventory(model, (uploaded or {}).get("originals_saved"),
+                                  dry_run=dry_run)
     _prev_links = stages.get("assets", {}).get("detail", {}).get("links", 0)
     stages["assets"] = {"status": "done", "detail": {
         "links": _prev_links if isinstance(_prev_links, int) else 0,
-        "images": len(_inv)}}
+        "images": len(_inv), "files": len(_files)}}
     _emit(trace, "assets", "done", stages["assets"]["detail"])
 
     # 7b) N-3/N-4 — capture the report/speech link and index the collected media so
     #     repurpose can find the image (incl. the gallery fallback) and the link.
     #     Capture-only for N-4: no fetch, no article/needs-human override.
     _report = _gov = None
-    _media = []
+    _inv = _inv if "_inv" in locals() else []
     try:
-        from msme.receive import gov_summary, media_index, report_link
+        from msme.receive import gov_summary, report_link
         if verdict.get("hasArticle"):
             _report = report_link.detect(
                 subject=model.get("subject", ""),
@@ -914,35 +938,18 @@ def _run_pipeline(service, email_id, model, run_id, dry_run=False, trace=None, c
             files=files,
             from_email=model.get("fromEmail", ""),
         )
-        _media = media_index.build_rows([
-            (files, "email_attachment", None),
-            (embed_images, "doc_embed", None),
-            (box_images, "box", None),
-            (body_pics, "body", "photo"),
-            (body_logos, "body", "logo"),
-            (asset_pics, "asset_link", "photo"),
-            (asset_logos, "asset_link", "logo"),
-            (drive_file_pics, "drive", "photo"),
-            (drive_file_logos, "drive", "logo"),
-            (onedrive_images, "onedrive", None),
-            (web_images, "web", "photo"),
-            (web_logos, "web", "logo"),
-            (attachment_logos, "email_attachment", "logo"),
-            (gallery_logos, "gallery", "logo"),
-        ], archive_dir=local_path, place_map=c.body_place)
         stages["report"] = {
             "status": "done" if (_report or _gov) else "empty",
             "detail": {
                 "reportUrl": (_report or {}).get("url", ""),
                 "reportCandidates": (_report or {}).get("candidates", []),
                 "speechUrl": (_gov or {}).get("url", ""),
-                "media": len(_media),
-                "galleryMedia": sum(1 for m in _media if m.get("source") == "gallery"),
+                "media": len(_inv),
+                "galleryMedia": sum(1 for m in _inv if m.get("source") == "gallery"),
             },
         }
     except Exception as e:  # noqa: BLE001 — capture must not fail the run
         _report = _gov = None
-        _media = []
         stages["report"] = {"status": "error", "detail": {"error": str(e)[:300]}}
     _emit(trace, "report", stages["report"]["status"], stages["report"]["detail"])
 
@@ -980,7 +987,6 @@ def _run_pipeline(service, email_id, model, run_id, dry_run=False, trace=None, c
         row["_link"] = _report
     elif _gov:
         row["_link"] = _gov
-    row["_media"] = _media
     if needs_human:
         row["articleFile"] = ""
         row["_status"] = "needs_human"

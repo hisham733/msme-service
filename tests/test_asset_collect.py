@@ -27,7 +27,7 @@ class LinkCollectorTests(unittest.TestCase):
         model = {"bodyHtml": HTML, "bodyText": "Contact press@brand.com or +603 1234 5678.",
                  "linksFound": [], "linkTexts": {}, "linkResolutions": {}}
         rows = normalize.collect_links(model)
-        kinds = {(r["link_type"], r["role"]) for r in rows}
+        kinds = {(r["link_type"], r["link_role"]) for r in rows}
         self.assertIn(("http", "web"), kinds)
         self.assertIn(("mailto", "other"), kinds)
         self.assertIn(("tel", "other"), kinds)
@@ -42,9 +42,20 @@ class LinkCollectorTests(unittest.TestCase):
                  "linkTexts": {}, "linkResolutions": {}}
         rows = normalize.collect_links(model)
         tracker = next(r for r in rows if r["is_tracker"])
-        self.assertEqual(tracker["role"], "drive")
+        self.assertEqual(tracker["link_role"], "drive")
         self.assertTrue(tracker["resolved"])
         self.assertIn("drive.google.com", tracker["final_url"])
+
+    def test_plain_email_and_phone_get_placement(self):
+        model = {"bodyHtml": "", "bodyText": "Contact press@brand.com or call +60312345678.",
+                 "linksFound": [], "linkTexts": {}, "linkResolutions": {}}
+        rows = normalize.collect_links(model)
+        email = next(r for r in rows if r["link_type"] == "email")
+        phone = next(r for r in rows if r["link_type"] == "phone")
+        self.assertTrue(email["place_zone"])
+        self.assertEqual(email["place_align"], "flow")
+        self.assertTrue(phone["place_zone"])
+        self.assertEqual(phone["place_align"], "flow")
 
     def test_resolution_map_is_used(self):
         model = {"bodyHtml": '<a href="https://go.brand.com/kit">Kit</a>',
@@ -53,7 +64,7 @@ class LinkCollectorTests(unittest.TestCase):
                      "https://go.brand.com/kit": "https://drive.google.com/drive/folders/1AbC"}}
         rows = normalize.collect_links(model)
         self.assertEqual(rows[0]["final_url"], "https://drive.google.com/drive/folders/1AbC")
-        self.assertEqual(rows[0]["role"], "drive")
+        self.assertEqual(rows[0]["link_role"], "drive")
 
 
 class ImageCollectorTests(unittest.TestCase):
@@ -71,13 +82,11 @@ class ImageCollectorTests(unittest.TestCase):
         hero = next(r for r in rows if r["name"] == "hero.jpg")
         self.assertEqual(hero["kind"], "photo")
         self.assertTrue(hero["usable"])
-        self.assertEqual(hero["dims_source"], "attr")
         cid = next(r for r in rows if r["cid"] == "logo1")
-        self.assertTrue(cid["is_inline"])
-        self.assertEqual(cid["dims_source"], "bytes")
+        self.assertEqual(cid["cid"], "logo1")
         self.assertTrue(cid["sha1"])
         tiny = next(r for r in rows if "1x1" in r["src"])
-        self.assertTrue(tiny["is_tracking"])
+        self.assertEqual(tiny["reason"], "tracker")
         self.assertFalse(tiny["usable"])
         data = next(r for r in rows if r["src"].startswith("data:"))
         self.assertFalse(data["usable"])
@@ -99,7 +108,7 @@ class AssetRowTests(unittest.TestCase):
                 {"name": "image2.png", "width": 1414, "height": 2000, "kind": "photo",
                  "location": "body"}]}])
         self.assertEqual(len(rows), 2)
-        self.assertEqual(rows[0]["location"], "header")
+        self.assertEqual(rows[0]["place_zone"], "header")
         self.assertEqual(rows[1]["kind"], "photo")
 
     def test_merge_dedupes(self):
@@ -153,10 +162,10 @@ class StorageTests(unittest.TestCase):
         db.save_email_image_index("m2", None, [img])
         db.save_email_media(5, "m2", [img])
         self.assertEqual(len(db.list_email_media("m2", scope="all")), 1)
-        self.assertEqual(len(db.list_email_media("m2")), 1)          # curated default
+        self.assertEqual(len(db.list_email_media("m2", scope="picked")), 1)
         db.save_email_image_index("m2", None, [])
         self.assertEqual(db.list_email_media("m2", scope="all"), [])
-        self.assertEqual(len(db.list_email_media("m2")), 1)          # curated survives
+        self.assertEqual(len(db.list_email_media("m2", scope="picked")), 1)  # curated survives
 
     def test_api_masks_tracker_and_lists_all(self):
         from msme.receive import dashboard
@@ -171,7 +180,7 @@ class StorageTests(unittest.TestCase):
         self.assertNotIn("aHR0c", out["items"][0]["raw_url_preview"])
         self.assertIn("drive.google.com", out["items"][0]["final_url"])
 
-    def test_media_count_uses_curated_only(self):
+    def test_media_count_counts_stored_all(self):
         db.save_checklist({"subject": "S", "messageId": "m10"})
         img = asset_collect.rows_from_map({"a.png": _png(250, 87)}, "attachment")[0]
         db.save_email_image_index("m10", 1, [img])

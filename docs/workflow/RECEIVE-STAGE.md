@@ -127,9 +127,9 @@ flowchart LR
     M["email model"] --> CL["normalize.collect_links(model)"]
     M --> CI["normalize.collect_images(model)"]
     CL --> EL[("email_links<br/>scope='all'")]
-    CI --> EM[("email_media<br/>scope='all'")]
-    EL -.->|"picked rows only"| PUB["repurpose / editor"]
-    EM -.->|"picked rows only"| PUB
+    CI --> EM[("email_image<br/>scope='all'")]
+    EL -.->|"email_links picked"| PUB["repurpose / editor"]
+    EM -.->|"all stored rows"| PUB
 ```
 
 So even a run that later fails (`needs_human`, `ai_error`) keeps a complete record of every link and
@@ -160,7 +160,7 @@ order, adds every text it finds to one candidate pool, and returns one `Collecti
 ```mermaid
 flowchart TD
     START["email model + decision"] --> ATT["1. Attachments<br/>download ALL, extract PDF/DOCX text"]
-    ATT --> EMB["2. Doc-embedded photos<br/>every attachment DOCX/PDF"]
+    ATT --> EMB["2. Doc-embedded images<br/>every attachment/Drive/Box DOCX/PDF"]
     EMB --> DF{"Drive folder link?<br/>trusted"}
     DF -->|yes| KIT["3. Drive media kit<br/>docs + images + originals"]
     DF -->|no| GD
@@ -197,17 +197,17 @@ known publisher list; `probe` (the default) tries the promising links it finds.
 | Source | Text → candidate | Images | Notes |
 |---|---|---|---|
 | Attachments | yes (PDF/DOCX/DOC) | yes (`images/`, originals) | every attachment is loaded, not only the chosen one (D24) |
-| Doc-embedded | — | into the article flags | 10 kept / 25 examined per document |
+| Doc-embedded | — | stored in `images/` + article flags | all images, capped by `MAX_DOC_IMAGES` |
 | Drive media kit | yes, every doc — **Google-native Docs/Slides/Sheets are exported** (D23) | yes | higher-res photos beat attachments |
 | Google Doc | yes (export) | — | D23 |
 | Drive file | yes | image links count as media | view-only → `needs_human` |
 | Box | yes | yes | public shared folder only |
 | OneDrive | yes | yes | public share |
 | Web page | yes | photos; publisher logos flagged | never `hasLogo` for a publisher logo |
-| Body `<img>` | — | photos + logos | dimensions decide, not file size; always collected, even at `off` (D53) |
+| Body `<img>` + inline `cid:` | — | photos + logos | all real images within `MAX_BODY_IMAGES`; always collected, even at `off` (D53); inline `cid:` stored (D56) |
 | Asset link | — | photos + logos | only a response that **is** an image; gated by `WEB_FETCH_MODE` |
 
-**Placement (D54).** Every stored image and link carries `place_*` columns in `email_media` /
+**Placement (D54).** Every stored image and link carries `place_*` columns in `email_image` /
 `email_links`: occurrence order, vertical zone (`header`/`top`/`middle`/`bottom`/`footer`),
 alignment (`left`/`center`/`right`/`flow`), container (`body`, `table rXcY`, `list item`, `header`,
 `footer`, `signature`, `linked …`, `attachment …`, `document …`), nearest heading, nearby/caption
@@ -225,7 +225,13 @@ text and a confidence. Parsed by `msme/receive/placement.py`; database only.
 | Web page / image | 5 MB / 8 MB, 10 images |
 | Body image | 8 MB max, 512 B min, logo needs ≥ 200 px |
 | Asset link | 15 MB, 2 links |
+| **Per email budget** | **300 MB / 180 s** (`MAX_MEDIA_BYTES_PER_EMAIL`, `MAX_MEDIA_SECONDS_PER_EMAIL`) |
 | Candidate pool sent to AI | top 4 |
+
+**D56 invariant.** Every image extracted into `all_emails/<subject>/images/` gets one
+`email_image` row (`path`, `size`, `sha1`, dims, source, placement), and every row points to a real
+file. Media `picked` is retired; repurpose copies the `images/` folder. `tools/reconcile_email_media.py`
+repairs existing folders.
 
 ### 4.4 Select — rank, do not decide
 
@@ -347,7 +353,7 @@ sequenceDiagram
         R->>DB: mark_reply_sent()
     end
     P-->>DB: row returned → checklist.save_checklist(row)
-    Note over DB: checklist row · attach_assets_to_checklist ·<br/>save_email_link/media (picked) · save_filter_result ·<br/>repurpose export when ACCEPT
+    Note over DB: checklist row · attach_assets_to_checklist ·<br/>save_email_link (picked) · save_email_image_index (all) · save_filter_result ·<br/>repurpose export when ACCEPT
     P->>DB: log_run_end(success | needs_human | ai_error)
 ```
 
@@ -579,11 +585,11 @@ never sent to the sender because DeepSeek was down, and the run is marked `ai_er
 erDiagram
     emails ||--o{ runs : "one per attempt"
     emails ||--o{ email_links : "message_id"
-    emails ||--o{ email_media : "message_id"
+    emails ||--o{ email_image : "message_id"
     runs ||--o{ pipeline_results : "run_id"
     checklist ||--o{ filter_results : "checklist_id"
     checklist ||--o{ email_links : "checklist_id"
-    checklist ||--o{ email_media : "checklist_id"
+    checklist ||--o{ email_image : "checklist_id"
     checklist {
         int id PK
         text subject
@@ -606,7 +612,7 @@ erDiagram
         text raw_url
         text final_url
     }
-    email_media {
+    email_image {
         text message_id
         text scope "picked | all"
         text source
@@ -623,8 +629,9 @@ erDiagram
 | `runs` | `db.log_run_start` / `log_run_end` | one row per attempt, status + error |
 | `pipeline_results` | `db.save_pipeline_result` | the stage trace, every exit (`success`, `needs_human`, `ai_error`) |
 | `email_links` (scope `all`) | `db.save_email_link_index` at normalize | full link inventory (T-058) |
-| `email_media` (scope `all`) | `db.save_email_image_index` at the asset stage | full image inventory (T-058) |
-| `email_links` / `email_media` (scope `picked`) | `checklist.save_checklist` | what repurpose/editor may use |
+| `email_image` (scope `all`) | `db.save_email_image_index` at the asset stage | full image inventory (T-058) |
+| `email_links` (scope `picked`) | `checklist.save_checklist` | chosen report/speech link |
+| `email_image` (scope `all`) | pipeline `save_email_image_index` | stored images (D56) |
 | `filter_results` | filter in the same run | linked to the checklist row |
 | `runs` / reply mark | `reply.send_reply_for_row` → `mark_reply_sent` | stops duplicate apologies |
 
@@ -674,7 +681,7 @@ WHERE email_id = '1a0e...' ORDER BY id DESC LIMIT 1;
 -- every link/image the email carried, including rejected ones
 SELECT link_type, role, raw_url FROM email_links
 WHERE message_id = '1a0e...' AND scope = 'all';
-SELECT source, kind, usable, chosen FROM email_media
+SELECT source, kind, usable, chosen FROM email_image
 WHERE message_id = '1a0e...' AND scope = 'all';
 
 -- why a run was not ready

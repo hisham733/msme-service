@@ -146,7 +146,7 @@ class StorageRoundTripTests(unittest.TestCase):
             [({"bodyphoto-1.jpg": _png(800, 600)}, "body", "photo")],
             place_map={"bodyphoto-1.jpg": place})
         db.save_email_media(1, "m-1", rows)
-        got = db.list_email_media("m-1")[0]
+        got = db.list_email_media("m-1", scope="picked")[0]
         self.assertEqual(got["place_zone"], "middle")
         self.assertEqual(got["place_align"], "left")
         self.assertEqual(got["place_container"], "table r1c1")

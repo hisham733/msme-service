@@ -758,9 +758,9 @@ def api_editor_links(message_id: str, scope: str = "all",
     if link_type:
         rows = [r for r in rows if (r.get("link_type") or "") == link_type]
     if role:
-        rows = [r for r in rows if (r.get("role") or "") == role]
+        rows = [r for r in rows if (r.get("link_role") or "") == role]
     for r in rows:
-        r["raw_url_preview"] = _preview_url(r.get("raw_url") or r.get("url"),
+        r["raw_url_preview"] = _preview_url(r.get("raw_url"),
                                             r.get("is_tracker"))
         r["final_url_preview"] = _preview_url(r.get("final_url"), r.get("is_tracker"))
     return {"message_id": message_id, "scope": scope or "all",

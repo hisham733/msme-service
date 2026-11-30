@@ -206,5 +206,27 @@ class WebModeBodyImageTests(unittest.TestCase):
         self.assertEqual(stages["asset_link"]["status"], "skipped")
 
 
+class MediaBudgetTests(unittest.TestCase):
+    """D56: a per-email byte budget stops collection predictably."""
+
+    def test_byte_budget_stops_body_downloads(self):
+        from unittest.mock import patch
+        png = _png(800, 600)
+        model = {
+            "subject": "Budget test", "attachments": [], "linksFound": [],
+            "linkTexts": {}, "bodyHtml": "",
+            "bodyImageUrls": ["https://x.com/1.png", "https://x.com/2.png",
+                              "https://x.com/3.png"],
+        }
+        stages = {}
+        with patch.object(config, "MAX_MEDIA_BYTES_PER_EMAIL", 1000), \
+             patch.object(collect.urllib.request, "urlopen",
+                          return_value=_FakeResponse(png)):
+            c = collect.run(model, {}, stages=stages, web_allowed=False, web_mode="off")
+        self.assertEqual(len(c.body_pics), 1)
+        self.assertEqual(stages["collect"]["detail"]["mediaBudget"]["stopped"], "bytes")
+        self.assertEqual(stages["body_images"]["detail"]["skipped"][0]["reason"], "budget")
+
+
 if __name__ == "__main__":
     unittest.main()

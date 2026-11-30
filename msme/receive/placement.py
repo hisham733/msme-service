@@ -8,7 +8,7 @@
 #           horizontal alignment (left/center/right/flow), container (body,
 #           table rXcY, list, header, footer, signature), nearest heading and
 #           nearby/caption text, with a confidence.
-# pages   : n/a (the editor/repurpose read the stored email_media/email_links rows)
+# pages   : n/a (the editor/repurpose read the stored email_image/email_links rows)
 # calls   : stdlib html.parser + re
 # called  : msme/receive/normalize.py (collect_images, collect_links)
 # amend   : parsing only, no network. Heuristics are deterministic. Two synthetic
@@ -118,6 +118,21 @@ def resolved():
         "place_zone": "resolved",
         "place_container": "resolved tracker target",
         "place_confidence": "low",
+    })
+
+
+def text_link_place(text, start=0, end=0):
+    """Placement for a plain-text email/phone/tel/mailto match (P1, D59)."""
+    text = text or ""
+    ratio = round((start or 0) / float(max(1, len(text))), 4)
+    return fields({
+        "place_ratio": ratio,
+        "place_zone": _zone(ratio),
+        "place_align": "flow",
+        "place_container": "body",
+        "place_section": "",
+        "place_near_text": _text(text[max(0, (start or 0) - 60):(end or start or 0) + 60])[:120],
+        "place_confidence": "medium",
     })
 
 

@@ -32,7 +32,7 @@ from msme import config
 # Tables shown together, in this order. Any table not listed lands in "Other".
 GROUPS = [
     ("Receive", ["runs", "emails", "pipeline_results", "checklist",
-                 "email_links", "email_media", "webhook_events", "webhook_messages",
+                 "email_links", "email_image", "webhook_events", "webhook_messages",
                  "gmail_watch"]),
     ("Filter", ["filter_results", "filter_config_versions"]),
     ("Repurpose", ["repurpose_exports", "repurpose_runs", "repurpose_events"]),
@@ -48,7 +48,7 @@ EDGES = [
     ("emails", "message_id", "checklist", "messageId", True),
     ("emails", "message_id", "runs", "email_id", True),
     ("emails", "message_id", "email_links", "message_id", False),
-    ("emails", "message_id", "email_media", "message_id", False),
+    ("emails", "message_id", "email_image", "message_id", False),
     ("webhook_events", "event_id", "webhook_messages", "event_id", False),
     ("webhook_messages", "message_id", "runs", "email_id", True),
     ("checklist", "id", "stage_runs", "article_id", False),

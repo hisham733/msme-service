@@ -242,7 +242,7 @@ def _image_urls(html):
             continue
         if u not in out:
             out.append(u)
-        if len(out) >= 12:
+        if len(out) >= int(getattr(config, "MAX_BODY_IMAGES", 12) or 12):
             break
     return out
 
@@ -337,12 +337,12 @@ def _new_link_row(raw, link_type, role, source, anchor="", context="",
     host_l = host or ""
     return {
         "link_type": link_type or "other",
-        "role": role or "other",
+        "link_role": role or "other",
         "raw_url": raw or "",
         "final_url": final_url or "",
         "scheme": scheme,
         "host": host_l,
-        "path": path or "",
+        "url_path": path or "",
         "anchor_text": (anchor or "")[:300],
         "context": (context or "")[:300],
         "source": source or "text",
@@ -375,7 +375,8 @@ def collect_links(model):
     except Exception:
         placement, lmap = None, {}
 
-    def add(raw, link_type=None, source="text", anchor="", context="", confidence=0.9):
+    def add(raw, link_type=None, source="text", anchor="", context="", confidence=0.9,
+            place_hint=None):
         raw = (raw or "").strip().rstrip(".,;:)]}")
         if not raw:
             return
@@ -395,7 +396,9 @@ def collect_links(model):
         row = _new_link_row(raw, lt, role, source, anchor, context,
                             final_url=final, resolved=resolved,
                             confidence=confidence)
-        if lmap and placement:
+        if place_hint:
+            row.update(place_hint)
+        elif lmap and placement:
             place = (lmap.get(placement.norm_url(raw))
                      or lmap.get(placement.norm_url(final)))
             if not place and source == "decoded":
@@ -420,10 +423,13 @@ def collect_links(model):
         add(raw, "http", "text", "", ctx, 0.8)
 
     # 3) mailto / tel anywhere
-    for m in re.finditer(r"mailto:[^\s<>\"']+", text + " " + plain, re.I):
-        add(m.group(0), "mailto", "text", "", m.group(0), 0.9)
-    for m in re.finditer(r"tel:[^\s<>\"']+", text + " " + plain, re.I):
-        add(m.group(0), "tel", "text", "", m.group(0), 0.9)
+    body = text + " " + plain
+    for m in re.finditer(r"mailto:[^\s<>\"']+", body, re.I):
+        add(m.group(0), "mailto", "text", "", m.group(0), 0.9,
+            placement.text_link_place(body, m.start(), m.end()) if placement else None)
+    for m in re.finditer(r"tel:[^\s<>\"']+", body, re.I):
+        add(m.group(0), "tel", "text", "", m.group(0), 0.9,
+            placement.text_link_place(body, m.start(), m.end()) if placement else None)
 
     # 4) plain email addresses (skip those inside a URL)
     for m in re.finditer(_EMAIL_RE, text):
@@ -431,13 +437,15 @@ def collect_links(model):
         prefix = text[max(0, start - 12):start].lower()
         if "http" in prefix or "mailto:" in prefix or "@" in prefix:
             continue
-        add(m.group(0), "email", "text", "", text[max(0, start - 50):m.end() + 50], 0.7)
+        add(m.group(0), "email", "text", "", text[max(0, start - 50):m.end() + 50], 0.7,
+            placement.text_link_place(text, m.start(), m.end()) if placement else None)
 
     # 5) plain phone numbers (heuristic; 9-15 digits)
     for m in re.finditer(_PHONE_RE, text):
         digits = re.sub(r"\D", "", m.group(0))
         if 9 <= len(digits) <= 15:
-            add(m.group(0), "phone", "text", "", text[max(0, m.start() - 50):m.end() + 50], 0.5)
+            add(m.group(0), "phone", "text", "", text[max(0, m.start() - 50):m.end() + 50], 0.5,
+                placement.text_link_place(text, m.start(), m.end()) if placement else None)
 
     # 6) destinations already resolved by normalize
     for u in model.get("linksFound") or []:
@@ -532,17 +540,12 @@ def collect_images(model):
             "source": source,
             "mime": _image_mime("", raw_src),
             "width": width, "height": height,
-            "dims_source": "bytes" if data and width and height else ("attr" if width and height else "none"),
-            "bytes": len(data) if data else 0,
+            "size": len(data) if data else 0,
             "sha1": hashlib.sha1(data).hexdigest() if data else "",
             "path": "",
-            "location": "body",
             "kind": kind,
             "usable": usable,
             "chosen": False,
-            "is_tracking": is_tracking,
-            "is_signature": is_signature,
-            "is_inline": bool(cid or raw_src.startswith("data:")),
             "cid": cid,
             "reason": reason,
             "alt": (alt or "")[:300],

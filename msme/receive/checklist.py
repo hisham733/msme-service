@@ -49,18 +49,15 @@ def save_checklist(row):
         db.attach_assets_to_checklist(row.get("messageId", ""), checklist_id)
     except Exception as e:
         print(f"[checklist] asset attach failed: {e}")
-    # N-3/N-4: persist the captured link + the media index (outside the 14-col contract).
+    # N-3/N-4: persist the chosen report/speech link. Media rows are written by the
+    # pipeline from the archive manifest (D56), not here.
     try:
         link = row.get("_link")
         if link:
             db.save_email_link(checklist_id, row.get("messageId", ""),
                                row.get("subject", ""), link)
-        media = row.get("_media")
-        if "_media" in row:
-            # always replace, even with an empty list, so a re-run clears stale rows
-            db.save_email_media(checklist_id, row.get("messageId", ""), media or [])
     except Exception as e:
-        print(f"[checklist] link/media save failed: {e}")
+        print(f"[checklist] link save failed: {e}")
     result = row.get("_filter") or {}
     if not result:
         return

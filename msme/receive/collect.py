@@ -33,6 +33,7 @@ Example:
 import hashlib
 import os
 import re
+import time
 import urllib.request
 from dataclasses import dataclass, field
 
@@ -46,6 +47,57 @@ from msme.receive import (
     onedrive_fetch,
     web_fetch,
 )
+
+
+class MediaBudget:
+    """Per-email byte/time budget (D56).
+
+    "All images" is the goal, but one email must never block the single worker:
+    once the budget is reached, further downloads are skipped and the trace records
+    `reason='budget'`. Already-collected files are kept and indexed.
+    """
+
+    def __init__(self, max_bytes=0, max_seconds=0, started=None):
+        self.max_bytes = int(max_bytes or 0)
+        self.max_seconds = int(max_seconds or 0)
+        self.bytes = 0
+        self.started = started if started is not None else time.monotonic()
+        self.stopped = ""
+
+    def can_start(self):
+        if self.stopped:
+            return False
+        if self.max_seconds and (time.monotonic() - self.started) >= self.max_seconds:
+            self.stopped = "seconds"
+            return False
+        if self.max_bytes and self.bytes >= self.max_bytes:
+            self.stopped = "bytes"
+            return False
+        return True
+
+    def add(self, size):
+        self.bytes += int(size or 0)
+        if self.max_bytes and self.bytes >= self.max_bytes and not self.stopped:
+            self.stopped = "bytes"
+
+    def detail(self):
+        return {"bytes": self.bytes, "maxBytes": self.max_bytes,
+                "seconds": round(time.monotonic() - self.started, 1),
+                "maxSeconds": self.max_seconds, "stopped": self.stopped}
+
+
+def _trim_images_to_budget(images, budget):
+    """Keep the largest-first list only while it fits the per-email byte budget."""
+    out, total = [], 0
+    for img in images or []:
+        size = int(img.get("size") or 0)
+        if budget.max_bytes and budget.bytes + total + size > budget.max_bytes:
+            budget.stopped = "bytes"
+            break
+        out.append(img)
+        total += size
+    budget.add(total)
+    return out
 
 
 def image_ext(data):
@@ -282,12 +334,14 @@ class Collection:
     body_logos: dict = field(default_factory=dict)
     body_image_src: dict = field(default_factory=dict)
     body_place: dict = field(default_factory=dict)
+    doc_all_images: dict = field(default_factory=dict)
     asset_pics: dict = field(default_factory=dict)
     asset_logos: dict = field(default_factory=dict)
     asset_image_src: dict = field(default_factory=dict)
     asset_extra: list = field(default_factory=list)
     needs_human: bool = False
     needs_human_reason: str = ""
+    budget: object = field(default=None, repr=False)
 
     def inventory_kwargs(self, *, doc_images_detail=None, gallery_logos=None,
                          archive_dir=""):
@@ -304,6 +358,7 @@ class Collection:
             "body_pics": self.body_pics,
             "body_logos": self.body_logos,
             "body_place": self.body_place,
+            "doc_all_images": self.doc_all_images,
             "asset_pics": self.asset_pics,
             "asset_logos": self.asset_logos,
             "drive_file_pics": self.drive_file_pics,
@@ -331,6 +386,8 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     """
     stages = stages if stages is not None else {}
     emit = emit or (lambda *a, **k: None)
+    budget = MediaBudget(getattr(config, "MAX_MEDIA_BYTES_PER_EMAIL", 0),
+                         getattr(config, "MAX_MEDIA_SECONDS_PER_EMAIL", 0))
     subject = model.get("subject", "")
     chosen_name = decision.get("chosenFileName", "") or ""
     files = {}
@@ -345,6 +402,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     drive_logo = False
     drive_release_name = ""
     embed_images = {}
+    doc_all_images = {}
     drive_file_pics = {}
     drive_file_logos = {}
     drive_file_image_src = {}
@@ -392,13 +450,15 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     # the decide step picked). Names are prefixed per file so two docs cannot
     # overwrite each other; identical bytes are de-duplicated.
     embed_images = {}
+    doc_all_images = {}
     try:
         _seen_embed = set()
         for fn, b in files.items():
             if not fn.lower().endswith((".docx", ".doc", ".pdf")):
                 continue
             try:
-                imgs = extract.extract_doc_images(b, fn)
+                # D56: store every image in the document, not only the photos.
+                imgs = extract.extract_doc_images(b, fn, only_photos=False)
             except Exception as e:
                 print(f"[pipeline] embedded image extract failed for {fn}: {e}")
                 continue
@@ -408,7 +468,10 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
                 if h in _seen_embed:
                     continue
                 _seen_embed.add(h)
-                embed_images[f"{stem}-{k}"] = v
+                name = f"{stem}-{k}"
+                doc_all_images[name] = v
+                if extract._kind_from_bytes(v) == "photo":
+                    embed_images[name] = v
     except Exception as e:
         print(f"[pipeline] embedded image extract failed: {e}")
 
@@ -456,6 +519,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
         folder_id = fm.group(1) if fm else None
         if folder_id:
             media_kit = drive_fetch.fetch_media_kit(folder_id)
+            media_kit["images"] = _trim_images_to_budget(media_kit.get("images") or [], budget)
             media_kit_formatted = drive_fetch.format_media_kit(media_kit)
             drive_logo = media_kit.get("docHasEmbeddedImage", False)
             # position-aware classification of the media-kit docs
@@ -562,6 +626,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
         if df.get("ok"):
             fname = df.get("name") or "drive-file"
             raw = df.get("bytes", b"")
+            budget.add(len(raw))
             files[fname] = raw
             drive_release_name = fname
             mime = (df.get("mimeType") or "").lower()
@@ -610,6 +675,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
             folder_id = df.get("folderId") or file_id
             try:
                 media_kit = drive_fetch.fetch_media_kit(folder_id)
+                media_kit["images"] = _trim_images_to_budget(media_kit.get("images") or [], budget)
                 media_kit_formatted = drive_fetch.format_media_kit(media_kit)
                 media_source = "drive"
                 drive_logo = media_kit.get("docHasEmbeddedImage", False)
@@ -676,6 +742,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     if box_link:
         try:
             box_kit = box_fetch.fetch_press_kit(box_link)
+            budget.add(sum(len(im.get("bytes") or b"") for im in box_kit.get("images", [])))
             box_images_all = box_kit.get("imagesAll") or []
             for im in box_kit.get("images", []):
                 box_images[im["name"]] = im["bytes"]
@@ -704,6 +771,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     if onedrive_link:
         try:
             od = onedrive_fetch.fetch_kit(onedrive_link)
+            budget.add(sum(len(i.get("bytes") or b"") for i in od.get("images", [])))
             onedrive_images_all = od.get("imagesAll") or []
             if od.get("mediaKit") or od.get("images") or od.get("originals"):
                 if not media_kit:
@@ -740,6 +808,8 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
                                           mode=web_mode)
                 if web_allowed else [])
     for web_url in web_urls:
+        if not budget.can_start():
+            break
         wf = web_fetch.fetch_article(web_url)
         if wf.get("ok") and wf.get("is_article"):
             _title = (wf.get("title") or "").strip()
@@ -751,6 +821,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
             drive_release_name = drive_release_name or _title
             if not attachment_text:
                 attachment_text = _text
+            budget.add(sum(len(i.get("bytes") or b"") for i in wf.get("images", [])))
             web_images.update({i["name"]: i["bytes"] for i in wf.get("images", [])})
             for _i in wf.get("images", []):
                 web_image_src[_i["name"]] = _i.get("url", "")
@@ -792,10 +863,14 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
     body_urls = list(model.get("bodyImageUrls", []) or [])
 
     for idx, url in enumerate(body_urls, 1):
+        if not budget.can_start():
+            body_image_skips.append({"url": url, "reason": "budget"})
+            break
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=config.BODY_IMAGE_TIMEOUT) as resp:
                 data = resp.read(config.BODY_IMAGE_MAX_BYTES + 1)
+            budget.add(len(data))
             if len(data) > config.BODY_IMAGE_MAX_BYTES:
                 body_image_skips.append({"url": url, "reason": "too_large"})
                 continue
@@ -833,8 +908,33 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
             },
         }
 
+    # 2d-1) D56: inline cid: images are part of the email; store them too.
+    # Tiny icons/signature images stay out (junk-out rule).
+    try:
+        _cimgs = {r.get("cid"): r for r in normalize.collect_images(model)
+                  if r.get("cid")}
+    except Exception:
+        _cimgs = {}
+    for _cid, _data in (model.get("inlineImages") or {}).items():
+        if not _data:
+            continue
+        meta = _cimgs.get(_cid) or {}
+        if meta.get("is_signature") or meta.get("is_tracking"):
+            continue
+        w, h = extract._image_dims(_data)
+        if w <= 0 or h <= 0 or max(w, h) < config.BODY_LOGO_MIN_DIM:
+            continue
+        safe = re.sub(r"[^A-Za-z0-9_-]", "_", str(_cid))[:40]
+        name = f"inline-{safe}{image_ext(_data)}"
+        if extract._kind_from_bytes(_data) == "photo":
+            body_pics[name] = _data
+        else:
+            body_logos[name] = _data
+        body_image_src[name] = "cid:" + str(_cid)
+        budget.add(len(_data))
+
     # 2d-2) D53: structural placement for each collected body image. Stored in
-    # email_media so the database knows where in the email the image sits.
+    # email_image so the database knows where in the email the image sits.
     body_place = {}
     try:
         from msme.receive import placement
@@ -873,12 +973,15 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
         if any(h in (u or "").lower() for h in _asset_hints):
             _add_asset(u)
     for url in asset_candidates[:config.ASSET_LINK_MAX_LINKS]:
+        if not budget.can_start():
+            break
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=config.ASSET_LINK_TIMEOUT) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 disp = resp.headers.get("Content-Disposition") or ""
                 data = resp.read(config.ASSET_LINK_MAX_BYTES + 1)
+            budget.add(len(data))
             if "image/" not in ctype:
                 asset_attempts.append({"url": url, "result": f"not an image ({ctype[:40]})"})
                 continue
@@ -948,6 +1051,7 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
                 for c in ranked_candidates
             ],
             "dropped": max(0, len(candidates) - len(ranked_candidates)),
+            "mediaBudget": budget.detail(),
         },
     }
     emit("collect", "done", stages["collect"]["detail"])
@@ -978,10 +1082,12 @@ def run(model, decision, *, service=None, stages=None, emit=None, web_allowed=Tr
         body_logos=body_logos,
         body_image_src=body_image_src,
         body_place=body_place,
+        doc_all_images=doc_all_images,
         asset_pics=asset_pics,
         asset_logos=asset_logos,
         asset_image_src=asset_image_src,
         asset_extra=asset_extra,
         needs_human=needs_human,
         needs_human_reason=needs_human_reason,
+        budget=budget,
     )

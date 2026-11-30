@@ -114,7 +114,7 @@ def _write_meta(dest, report_url, speech_url):
 
 
 def _media_source(row):
-    """The archived file for one email_media row (uses `path`, else searches the archive)."""
+    """The archived file for one email_image row (uses `path`, else searches the archive)."""
     raw = str(row.get("path") or row.get("name") or "").strip()
     if not raw:
         return None
@@ -130,7 +130,7 @@ def _media_source(row):
 
 
 def _copy_media(dest, media_rows):
-    """Copy the email's indexed media (from `email_media`) into `dest/images/`.
+    """Copy the email's indexed media (from `email_image`) into `dest/images/`.
 
     This is the table-driven bridge: the image the receive stage chose (including the
     N-1 gallery fallback) is copied from its stored path, not from a guessed folder.
@@ -189,14 +189,13 @@ def export(apply=False):
         speech_url = links.get("speech", "")
         plan[-1]["reportUrl"] = report_url
         plan[-1]["speechUrl"] = speech_url
-        # Table-driven media: the receive stage's chosen media (incl. the gallery fallback).
-        media_rows = db.list_email_media(row.get("messageId") or "")
+        # D56: every stored image is in the archive images/ folder; copy that folder.
         if not apply:
             continue
         if dest.exists() and ((dest / "run.json").exists() or (dest / "draft.md").exists()):
             # keep the engine work; add any missing media + the link so the next build can pass.
             _write_meta(dest, report_url, speech_url)
-            added = _copy_media(dest, media_rows)
+            added = _copy_tree(src / "images", dest / "images")
             plan[-1]["status"] = "skip"
             plan[-1]["reason"] = "engine work already exists"
             if added:
@@ -206,7 +205,7 @@ def export(apply=False):
             shutil.rmtree(dest)
         dest.mkdir(parents=True)
         shutil.copy2(article, dest / article.name)
-        n_images = _copy_media(dest, media_rows) if media_rows else _copy_tree(src / "images", dest / "images")
+        n_images = _copy_tree(src / "images", dest / "images")
         n_originals = _copy_tree(src / "originals", dest / "originals")
         link = src / "link.md"
         if link.is_file():

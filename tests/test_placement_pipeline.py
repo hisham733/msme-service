@@ -1,4 +1,4 @@
-"""D53/D54 end-to-end: pipeline -> email_media / email_links placement columns.
+"""D53/D54 end-to-end: pipeline -> email_image / email_links placement columns.
 
 Run: python3 -m unittest tests.test_placement_pipeline -v
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from msme import config, db, llm, settings_store
+from msme.receive.workflow_lab import _png
 from msme.receive import (
     checklist,
     collect,
@@ -37,6 +38,7 @@ HTML = (
     '<td><img src="https://x.com/b.png"><br>Beta</td>'
     '</tr></table>'
     '<p><a href="https://ex.com/report">Read the report</a></p>'
+    '<p><img src="cid:logo1" alt="Inline logo"></p>'
 )
 
 
@@ -51,7 +53,8 @@ def _model():
         "bodyHtml": HTML, "cleanBody": "Please find the press release attached.",
         "attachments": [], "linksFound": [], "linkTexts": {},
         "bodyImageUrls": ["https://x.com/logo.png", "https://x.com/a.png", "https://x.com/b.png"],
-        "cidMap": {}, "inlineImages": {},
+        "cidMap": {"logo1": "logo1.png"},
+        "inlineImages": {"logo1": _png(300, 300)},
     }
 
 
@@ -117,17 +120,27 @@ class PipelinePlacementTests(unittest.TestCase):
         row = pipeline.process_model(_model(), dry_run=False)
         checklist.save_checklist(row)
 
-        picked = db.list_email_media("msg-place")
-        by_name = {r["name"]: r for r in picked}
+        rows = db.list_email_media("msg-place", scope="all")
+        by_name = {r["name"]: r for r in rows}
         self.assertEqual(by_name["bodyphoto-1.png"]["place_zone"], "header")
         self.assertEqual(by_name["bodyphoto-1.png"]["place_container"], "header")
         self.assertEqual(by_name["bodyphoto-2.png"]["place_container"], "table r1c1")
         self.assertEqual(by_name["bodyphoto-2.png"]["place_align"], "left")
         self.assertEqual(by_name["bodyphoto-3.png"]["place_container"], "table r1c2")
         self.assertEqual(by_name["bodyphoto-3.png"]["place_align"], "right")
+        inline = [r for r in rows if r["name"].startswith("inline-")]
+        self.assertEqual(len(inline), 1)
+        self.assertEqual(inline[0]["place_near_text"], "Inline logo")
 
-        all_images = db.list_email_media("msg-place", scope="all")
-        self.assertTrue(any(r["place_zone"] == "header" for r in all_images))
+        # D56 invariant: every row points to a real file, every file has a row.
+        archive_root = Path(self.tmp.name) / "emails"
+        files = set()
+        for d in archive_root.glob("*/images"):
+            files |= {p.name for p in d.iterdir() if p.is_file()}
+        paths = {Path(r["path"]).name for r in rows}
+        self.assertEqual(files, paths)
+        self.assertTrue(all(r["size"] > 0 for r in rows))
+        self.assertTrue(all(Path(r["path"]).is_file() for r in rows))
 
         links = db.list_email_links("msg-place", scope="all")
         report = next(r for r in links if r["raw_url"] == "https://ex.com/report")

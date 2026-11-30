@@ -205,6 +205,14 @@ MAX_ALL_IMAGES = int(os.environ.get("MAX_ALL_IMAGES", "500"))
 COLLECT_ALL_ASSETS = os.environ.get("COLLECT_ALL_ASSETS", "true").lower() == "true"
 COLLECT_IMAGES_DOWNLOAD_ALL = os.environ.get("COLLECT_IMAGES_DOWNLOAD_ALL", "false").lower() == "true"
 
+# --- D56: collection budget (configurable caps; "all" within a hard stop) ---
+# Source caps stay configurable; one email may never exceed this byte/time budget.
+# The single receive worker must stay predictable: a bad email cannot block the queue.
+MAX_BODY_IMAGES = int(os.environ.get("MAX_BODY_IMAGES", "12"))
+MAX_MEDIA_BYTES_PER_EMAIL = int(
+    os.environ.get("MAX_MEDIA_BYTES_PER_EMAIL", str(300 * 1024 * 1024)))
+MAX_MEDIA_SECONDS_PER_EMAIL = int(os.environ.get("MAX_MEDIA_SECONDS_PER_EMAIL", "180"))
+
 # --- OneDrive public share links (1drv.ms / onedrive.live.com) ---
 # A browser User-Agent + cookie jar gets a guest FedAuth cookie; listing/download
 # then uses the v2.0 item API on onedrive.live.com.

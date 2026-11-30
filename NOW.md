@@ -6,15 +6,22 @@
 
 - **Body images + placement (2026-11-27, `D53`/`D54`)**: `WEB_FETCH_MODE=off` now drops only
   linked web/asset images (body images, attachments, Drive/OneDrive/Box still work). Every
-  `email_media`/`email_links` row stores `place_*` (zone top/middle/bottom, align, container,
-  section, caption, confidence) from `msme/receive/placement.py` — database only, new runs only;
-  **345 tests pass**. Live batch rows 440–444 added 58 media + 107 links; single-cell stacking bug
-  fixed after the batch (`docs/operations/RECEIVE-RUN-2026-11-27-five-emails.md`).
+  `email_image`/`email_links` row stores `place_*` (zone top/middle/bottom, align, container,
+  section, caption, confidence) from `msme/receive/placement.py` — database only, new runs only.
+  `email_image.bytes` is now **`size`** (`D55`). **`D56`**: every stored image in
+  `all_emails/<subject>/images/` has an `email_image` row (1:1; no metadata-only rows, no media
+  `picked`; configurable caps + 300 MB/180 s budget; `tools/reconcile_email_media.py`).
+  `D57`: `email_image.role` → `selection_role`; dropped `dims_source`, `location`, `is_tracking`,
+  `is_signature`, `is_inline` (`cid` kept). `D58`: table `email_media` renamed to `email_image`.
+  `D59`: `email_links.role` → `link_role`, `path` → `url_path`; dropped `url`, `anchor`,
+  `is_primary`; email/phone links now get `place_*`. `D60`: `email_file` indexes archived
+  PDF/DOCX/TXT/MD originals (new runs only, DB only). Live: 756 rows / 738 files, 0 missing.
+  **360 tests pass**.
 - **Receive collection station (2026-11-21, `T-059`/`D48`, closed 2026-11-26)**: `_run_pipeline` was
   1,350 lines; source fetching lives in `msme/receive/collect.py` (`Collection`), pipeline is 1,073 lines,
   one `inventory_kwargs` replaces the three 14-arg inventory calls; **317 tests pass**. Live proof:
   5 real emails on 2026-11-26 (rows 428–432), every trace has `collect` + `assets`; T-058 inventory
-  now writes (`email_links` 96, `email_media` 46); Drive kits also export **Google-native Docs**
+  now writes (`email_links` 96, `email_image` 46); Drive kits also export **Google-native Docs**
   (`D23`, 2026-11-26 — 100 MIYE re-run row 434, ACCEPT 90).
 - **Body/web images (2026-11-26)**: `data/settings.json` now has `WEB_FETCH_MODE=probe`. With `off`, the
   body-image, web-page and asset-link stages are all skipped (`D28`) — that is why PMG said "no images".
@@ -48,11 +55,11 @@
   `response_format={"type":"json_object"}`**, so `msme/deepseek.py` no longer sends it (the prompts
   ask for JSON and `_parse_json` tolerates prose/fences). All three places now use `deepseek-flash`.
 - **N-3 report link + N-4 speech capture built (2026-11-07)**: a wide `email_links` table
-  (`link_type=report|speech`) + `email_media` index (source incl. **gallery** fallback) under the
+  (`link_type=report|speech`) + `email_image` index (source incl. **gallery** fallback) under the
   email; `report_link.py` reads DOCX rels / PDF `/URI` / body links; export writes `meta.json`;
   the engine appends "Read the full report/speech" **at build** (the validator forbids URLs in
   `draft.md`); N-4 is capture-only (branch/fetch waits for MSME); **287 tests pass** (`D45`).
-- **Table-driven export built (2026-11-07)**: the repurpose export now reads `email_media` (the
+- **Table-driven export built (2026-11-07)**: the repurpose export now reads `email_image` (the
   stored archive path) + `email_links` instead of guessing an archive folder, and adds missing media
   to an existing draft — this fixed the wrong-folder HOLD. **Live proof: the Xendit email published**
   after the gallery logo reached the engine (`T-056` Phase 3, `D45`); **297 tests pass**.

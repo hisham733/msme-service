@@ -1,18 +1,21 @@
 # =============================================================================
 # FILE HEADER
 # file    : msme/receive/media_index.py
-# role    : Receive — N-3/N-4 media index (images/logos per email)
+# role    : Receive — retired media index (D56); kept for old tests only
 # owner   : Hisham (human owner) · AI coding sessions may amend under his review
 # purpose : turn the pipeline's collected media groups (email attachments, doc embeds,
 #           body/asset/drive/web images, gallery fallback) into one row per image for
-#           the email_media table, with dims/kind/source/usable/chosen.
+#           the email_image table, with dims/kind/source/usable/chosen.
 # pages   : n/a (the editor/repurpose read it via db.list_email_media)
 # calls   : config, extract (dims + kind)
 # called  : msme/receive/pipeline.py
 # amend   : no AI, no network; records where an image came from so repurpose can see
 #           the gallery fallback (source=gallery, chosen=1). Test: tests.test_email_media
 # =============================================================================
-"""Build the email_media rows from the pipeline's media groups.
+"""RETIRED (D56): media picked was removed. The pipeline indexes stored files
+from the archive manifest; this builder is kept only for old unit tests.
+
+Build the email_image rows from the pipeline's media groups.
 
 Example:
     rows = media_index.build_rows([
@@ -91,11 +94,11 @@ def build_rows(groups, archive_dir=None, place_map=None):
                 "name": name,
                 "kind": kind or "unknown",
                 "source": source,
-                "role": "featured" if chosen else ("logo" if kind == "logo" else "candidate"),
+                "selection_role": "featured" if chosen else ("logo" if kind == "logo" else "candidate"),
                 "path": _resolve_path(archive_dir, name),
                 "width": w,
                 "height": h,
-                "bytes": len(data),
+                "size": len(data),
                 "sha1": hashlib.sha1(data).hexdigest(),
                 "usable": usable,
                 "chosen": chosen,

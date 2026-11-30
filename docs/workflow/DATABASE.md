@@ -43,7 +43,7 @@ sequenceDiagram
     P->>DB: save_email_image_index (scope='all')
     P->>DB: checklist (save_checklist, from dashboard/queue)
     DB->>DB: attach_assets_to_checklist (fills checklist_id)
-    DB->>DB: email_links / email_media (scope='picked')
+    DB->>DB: email_links / email_image (scope='picked')
     alt row is readyToFilter
         P->>F: judge(article)
         DB->>DB: filter_results (linked to checklist_id)
@@ -62,7 +62,7 @@ Two distinctions that matter:
 
 ## 2. Table catalogue
 
-22 tables. Row counts are from the live file on 2026-11-26 and are only a snapshot — they show which
+23 tables. Row counts are from the live file on 2026-11-28 and are only a snapshot — they show which
 tables are hot and which are sparse.
 
 ### 2.1 Receive
@@ -74,12 +74,13 @@ tables are hot and which are sparse.
 | `pipeline_results` | 270 | the stage trace + row JSON for one run | `db.save_pipeline_result` | `/flow.html`, Workflow Lab, editor, cost |
 | `checklist` | 260 | one processed email: 14 contract columns + extras | `db.save_checklist` | `/checklist.json`, editor, filter history, export |
 | `email_links` | 96 | one link for an email (report/speech/source + full inventory) | `db.save_email_link` / `save_email_link_index` | export (`meta.json`), editor, `/api/editor/links` |
-| `email_media` | 46 | one collected image/logo (incl. the gallery fallback) | `db.save_email_media` / `save_email_image_index` | export (copies the chosen image), editor, `/api/editor/images` |
+| `email_image` | 758 | one stored image occurrence (`path`/`size`/`sha1`) | `db.save_email_image_index` (from the archive manifest) | repurpose (copies the folder), editor, `/api/editor/images` |
+| `email_file` | 0 | one archived non-image original (PDF/DOCX/TXT/MD) | `db.save_email_file_index` (from the archive manifest) | DB-only (`db.list_email_files`); new runs only (`D60`) |
 | `webhook_events` | 36 | one Pub/Sub event (dedupe) | `webhook_gmail` | webhook receiver |
 | `webhook_messages` | 13 | one Gmail id queued for processing | `webhook_gmail` / queue | receive queue |
 | `gmail_watch` | 1 | the single Pub/Sub watch | webhook / scheduler | watch renewal |
 
-**Sparse by design:** `emails` (14 rows) is not a full mirror; `email_links` / `email_media`
+**Sparse by design:** `emails` (14 rows) is not a full mirror; `email_links` / `email_image`
 (96 / 46 rows) are only written for emails processed after T-058. Empty does
 not mean broken.
 
@@ -148,7 +149,7 @@ Everything else is an **extra column**, not part of the 14-column contract:
 Rules:
 
 - Flags are the strings **`"true"` / `"false"`**; `subjectScore` is a string integer.
-- `hasUsableLogo` is **not** a column — it lives in the row JSON and in `email_media`; it controls the
+- `hasUsableLogo` is **not** a column — it lives in the row JSON and in `email_image`; it controls the
   reply and the gallery.
 - `emailType` was added late: **246 of 260** rows are empty. Empty means "not set", not "unknown".
 - A re-run inserts a **new** checklist row (same `messageId`, new `id`), so history is preserved and the
@@ -165,7 +166,7 @@ erDiagram
   checklist ||--o{ filter_results : checklist_id
   emails ||--o| checklist : message_id
   emails ||--o{ email_links : message_id
-  emails ||--o{ email_media : message_id
+  emails ||--o{ email_image : message_id
   checklist ||--o{ stage_runs : article_id
   checklist ||--o{ article_events : article_id
   checklist ||--o{ validation_results : article_id
@@ -186,7 +187,7 @@ erDiagram
 | `filter_results.checklist_id` | `checklist.id` | N:1 | latest `id` = current verdict |
 | `filter_results.run_id` | `runs.id` | N:1 | run that produced the verdict |
 | `email_links.message_id` | `emails.message_id` | N:1 | links per email (both scopes) |
-| `email_media.message_id` | `emails.message_id` | N:1 | images per email (both scopes) |
+| `email_image.message_id` | `emails.message_id` | N:1 | stored images per email |
 | `webhook_messages.event_id` | `webhook_events.event_id` | N:1 | one event → many messages |
 | `webhook_messages.message_id` | `runs.email_id` | logical | the queue id is the Gmail id |
 | `repurpose_exports.checklist_id` | `checklist.id` | 1:1 | one export per accepted article |
@@ -235,34 +236,34 @@ db.article_timeline(423)   # 423 = checklist.id
 (`repurpose_exports/runs/events`, `validation_results`, `images`) from `data/repurpose_export.json`
 and each `repurpose_inbox/<folder>/run.json`. It is idempotent and dry-run by default.
 
-## 6. Two scopes in `email_links` and `email_media` (`T-058`)
+## 6. `scope` — links two shelves, media one stored set (`T-058`, `D56`)
 
-Both tables hold two shelves, separated by `scope`:
-
-```mermaid
-flowchart LR
-    N["normalize (parse-only)"] -->|collect_links / collect_images| ALL[("scope='all'<br/>every occurrence")]
-    P["receive pipeline (archive)"] -->|chosen link + usable media| PICK[("scope='picked'<br/>publish set")]
-    ALL --> A1["editor APIs · analysis"]
-    PICK --> A2["repurpose_export<br/>meta.json · image copy"]
-```
+`email_links` still has two shelves; `email_image` now has **one stored set**:
 
 | `scope` | Meaning | Written by | Read by |
 |---|---|---|---|
-| `picked` (default) | the curated publish set: report/speech/source link and chosen/usable media | `save_email_link` / `save_email_media` | `primary_links`, `repurpose_export`, dashboard counts |
-| `all` | the complete inventory, including trackers, social, unsubscribe, 1×1 pixels and images never downloaded | `save_email_link_index` / `save_email_image_index` | `/api/editor/links`, `/api/editor/images` |
+| `email_links.picked` | the chosen report/speech/source link | `save_email_link` | `primary_links`, `repurpose_export` (`meta.json`) |
+| `email_links.all` | every link occurrence (trackers, social, unsubscribe, mailto/tel/email/phone) | `save_email_link_index` | `/api/editor/links` |
+| `email_image.all` | **one row per stored image occurrence**; `path`/`size`/`sha1` always point at a real file | `save_email_image_index` (from the archive manifest) | `/api/editor/images`, repurpose (counts) |
 
-- A writer replaces **only its own scope**; old rows default to `picked`, so every existing reader is
-  unchanged.
-- `email_links.all` rows use `link_type` `http|mailto|tel|email|phone|anchor` plus a `role`
-  (`article|drive|web|social|tracker|unsubscribe|asset|image|document|internal|other`).
-- `email_media.all` rows add `src/mime/location/cid/reason/dims_source` and the flags
-  `is_tracking`, `is_signature`, `is_inline`; `usable` still means "vector or at least 200 px".
+**D56 invariant.** For every email: *every image file in `all_emails/<subject>/images/` has at least
+one `email_image` row, and every row points to a real file in that folder.* There is no media
+`picked` shelf any more: `save_email_media` / `media_index` are retired, and repurpose copies the
+archive `images/` folder instead of a curated list. Rows with `size=0` (metadata-only) are removed.
+
+- One row per **occurrence**; the same bytes may be one file shared by several rows (same `path`),
+  e.g. an image both attached and embedded in the body.
+- Trackers, signatures and 1×1 pixels are kept out of `images/` and `email_image`.
+- `tools/reconcile_email_media.py` walks existing folders and indexes/repairs old rows
+  (`--apply` to write). It skips duplicate `_N` version folders and keeps the richest one.
+- Source caps are configurable (`MAX_BODY_IMAGES`, `MAX_DOC_IMAGES`, `MAX_DRIVE_IMAGES`,
+  `WEB_MAX_IMAGES`, …) and one email is bounded by `MAX_MEDIA_BYTES_PER_EMAIL` (300 MB) and
+  `MAX_MEDIA_SECONDS_PER_EMAIL` (180 s). “All images” means all that fit the budget.
 - `checklist_id` is attached later (`attach_assets_to_checklist`); it stays empty for
   `needs_human`, `ai_error` and `library_update` emails, which is expected.
-- **Live proof, 2026-11-26:** after five real runs the tables hold **96** link rows and
-  **46** media rows; `scope='all'` holds the inventory (95 / 32), `picked` holds what publish uses
-  (1 / 14). One `picked` link predates the runs.
+- **Live proof, 2026-11-27:** **756** media rows over **738 distinct stored paths**, 0 rows without a
+  file, 0 rows with `size=0`, 0 media `picked` rows; the reconciliation indexed 738 files from 186
+  canonical folders. `email_links` keeps 1 `picked` report link and the full `all` inventory.
 
 ## 7. Status vocabularies (with live counts)
 
@@ -285,8 +286,8 @@ flowchart LR
 | Why is this article not ready? | `checklist` flags + `pipeline_results.row` / `stages` |
 | What did Jev decide? | `filter_results` (latest `id` per `checklist_id`) |
 | What happened to article N end to end? | `db.article_timeline(N)` |
-| Which links / images did the email carry? | `email_links` / `email_media` with `scope='all'` |
-| Which image did repurpose use? | `images` (`selected=1`) or `email_media.chosen=1` |
+| Which links / images did the email carry? | `email_links` / `email_image` with `scope='all'` |
+| Which image did repurpose use? | `images` (`selected=1`) or `email_image.chosen=1` |
 | Where is the exported draft? | `repurpose_exports` → `repurpose_runs.folder` → `repurpose_inbox/` |
 | What did the run cost? | `db.cost_receive_rows()` · `cost_filter_rows()` · `cost_repurpose_rows()` |
 | Who changed the rubric? | `filter_config_versions` + `audit_log` |
@@ -311,7 +312,7 @@ group by article_hash having count(*) > 1;
 -- full inventory of one email
 select scope, link_type, role, raw_url from email_links
 where message_id = '1a0e...' order by scope, id;
-select scope, source, kind, usable, chosen, path from email_media
+select scope, source, kind, usable, chosen, path from email_image
 where message_id = '1a0e...' order by scope, id;
 
 -- queue health
@@ -405,9 +406,9 @@ CREATE INDEX idx_email_links_msg             ON email_links(message_id);
 CREATE INDEX idx_email_links_type            ON email_links(link_type);
 CREATE INDEX idx_email_links_msg_scope       ON email_links(message_id, scope);
 CREATE INDEX idx_email_links_role            ON email_links(role);
-CREATE INDEX idx_email_media_msg             ON email_media(message_id);
-CREATE INDEX idx_email_media_msg_scope       ON email_media(message_id, scope);
-CREATE INDEX idx_email_media_source          ON email_media(source);
+CREATE INDEX idx_email_image_msg             ON email_image(message_id);
+CREATE INDEX idx_email_image_msg_scope       ON email_image(message_id, scope);
+CREATE INDEX idx_email_image_source          ON email_image(source);
 CREATE INDEX idx_sessions_expires            ON sessions(expires_at);
 CREATE INDEX idx_attempts_time               ON login_attempts(attempted_at);
 CREATE INDEX idx_repurpose_events_folder     ON repurpose_events(folder);
@@ -427,7 +428,7 @@ Idempotent migrations run on every startup:
 | `filter_results` extras | `battery`, `config_hash`, `article_hash`, `article_text`, `article_len` |
 | `repurpose_runs.usage_json` | token usage for the cost page |
 | `repurpose_runs.article_id`, `repurpose_events.article_id` | article key backfilled from `checklist_id` / folder |
-| `email_links` / `email_media` scope columns | the T-058 inventory columns |
+| `email_links` / `email_image` scope columns | the T-058 inventory columns |
 
 ## 15. Schema history (why it looks like this)
 
@@ -435,7 +436,12 @@ Idempotent migrations run on every startup:
 |---|---|
 | `D29` (2026-10-26) | SQLite is the sole checklist store; receive no longer writes the Google Sheet |
 | `D46` (2026-11-11) | article-keyed tables (`stage_runs`, `article_events`, `validation_results`, `images`), `checklist.article_hash`, `busy_timeout` |
-| `T-058` (2026-11-14) | `scope='picked'|'all'` inventory columns in `email_links` / `email_media` |
+| `T-058` (2026-11-14) | `scope='picked'|'all'` inventory columns in `email_links` / `email_image` |
+| `D56` (2026-11-28) | stored-image invariant; media `picked` retired; folder ↔ `email_image` 1:1 |
+| `D57` (2026-11-28) | `email_image`: `role` → `selection_role`; dropped `dims_source`, `location`, `is_tracking`, `is_signature`, `is_inline` |
+| `D58` (2026-11-28) | table `email_media` renamed to `email_image` (indexes renamed; data preserved) |
+| `D59` (2026-11-28) | `email_links`: `role` → `link_role`, `path` → `url_path`; dropped `url`, `anchor`, `is_primary`; email/phone placement |
+| `D60` (2026-11-28) | new `email_file` table for archived non-image originals (new runs only, DB only) |
 | `T-059` / `D48` (2026-11-21) | no schema change — the receive split kept every write identical |
 
 ## 16. Full schema (live dump, 2026-11-26)
@@ -608,38 +614,92 @@ CREATE TABLE email_links (
             message_id TEXT,
             checklist_id INTEGER,
             link_type TEXT,
-            url TEXT,
             source TEXT,
-            anchor TEXT,
             confidence REAL,
-            is_primary INTEGER DEFAULT 0,
             candidates_json TEXT,
-            created_at TEXT
-        , scope TEXT DEFAULT 'picked', raw_url TEXT, final_url TEXT, scheme TEXT, host TEXT, path TEXT, anchor_text TEXT, role TEXT, context TEXT, is_tracker INTEGER DEFAULT 0, is_social INTEGER DEFAULT 0, is_unsubscribe INTEGER DEFAULT 0, is_asset INTEGER DEFAULT 0, resolved INTEGER DEFAULT 0);
+            created_at TEXT,
+            scope TEXT DEFAULT 'picked',
+            raw_url TEXT,
+            final_url TEXT,
+            scheme TEXT,
+            host TEXT,
+            url_path TEXT,
+            anchor_text TEXT,
+            link_role TEXT,
+            context TEXT,
+            is_tracker INTEGER DEFAULT 0,
+            is_social INTEGER DEFAULT 0,
+            is_unsubscribe INTEGER DEFAULT 0,
+            is_asset INTEGER DEFAULT 0,
+            resolved INTEGER DEFAULT 0,
+            place_index INTEGER,
+            place_total INTEGER,
+            place_ratio REAL,
+            place_zone TEXT,
+            place_align TEXT,
+            place_container TEXT,
+            place_section TEXT,
+            place_near_text TEXT,
+            place_confidence TEXT
+        );
 
 CREATE INDEX idx_email_links_msg ON email_links(message_id);
 
 CREATE INDEX idx_email_links_type ON email_links(link_type);
 
-CREATE TABLE email_media (
+CREATE TABLE email_image (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             message_id TEXT,
             checklist_id INTEGER,
             name TEXT,
             kind TEXT,
             source TEXT,
-            role TEXT,
+            selection_role TEXT,
             path TEXT,
             width INTEGER,
             height INTEGER,
-            bytes INTEGER,
+            size INTEGER,
             sha1 TEXT,
             usable INTEGER,
             chosen INTEGER,
-            created_at TEXT
-        , scope TEXT DEFAULT 'picked', src TEXT, mime TEXT, location TEXT, is_tracking INTEGER DEFAULT 0, is_signature INTEGER DEFAULT 0, is_inline INTEGER DEFAULT 0, cid TEXT, reason TEXT, dims_source TEXT, alt TEXT, title TEXT);
+            created_at TEXT,
+            scope TEXT DEFAULT 'picked',
+            src TEXT,
+            mime TEXT,
+            cid TEXT,
+            reason TEXT,
+            alt TEXT,
+            title TEXT,
+            place_index INTEGER,
+            place_total INTEGER,
+            place_ratio REAL,
+            place_zone TEXT,
+            place_align TEXT,
+            place_container TEXT,
+            place_section TEXT,
+            place_near_text TEXT,
+            place_confidence TEXT
+        );
 
-CREATE INDEX idx_email_media_msg ON email_media(message_id);
+CREATE INDEX idx_email_image_msg ON email_image(message_id);
+
+CREATE TABLE email_file (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id TEXT,
+            checklist_id INTEGER,
+            name TEXT,
+            mime TEXT,
+            size INTEGER,
+            sha1 TEXT,
+            path TEXT,
+            kind TEXT,
+            source TEXT,
+            created_at TEXT
+        );
+
+CREATE INDEX idx_email_file_msg ON email_file(message_id);
+
+CREATE INDEX idx_email_file_source ON email_file(source);
 
 CREATE TABLE stage_runs (
             run_id TEXT PRIMARY KEY,
@@ -698,8 +758,8 @@ CREATE INDEX idx_email_links_msg_scope ON email_links(message_id, scope);
 
 CREATE INDEX idx_email_links_role ON email_links(role);
 
-CREATE INDEX idx_email_media_msg_scope ON email_media(message_id, scope);
+CREATE INDEX idx_email_image_msg_scope ON email_image(message_id, scope);
 
-CREATE INDEX idx_email_media_source ON email_media(source);
+CREATE INDEX idx_email_image_source ON email_image(source);
 
 ```

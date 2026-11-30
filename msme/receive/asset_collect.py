@@ -3,7 +3,7 @@
 # file    : msme/receive/asset_collect.py
 # role    : Receive — complete link/image inventory rows (T-058)
 # owner   : Hisham (human owner) · AI coding sessions may amend under his review
-# purpose : build the scope='all' rows for email_media (every image occurrence) from
+# purpose : build the scope='all' rows for email_image (every image occurrence) from
 #           already-fetched groups, kit metadata and doc-image details; fill archived
 #           paths and info without any new network call.
 # pages   : backs /api/editor/images (DB/API only)
@@ -50,22 +50,17 @@ def _row(name, source, *, src="", kind="", width=0, height=0, data=b"",
         "mime": mime or _mime(name),
         "width": int(width or 0),
         "height": int(height or 0),
-        "dims_source": "bytes" if data and width and height else ("attr" if width and height else "none"),
-        "bytes": len(data) if data else 0,
+        "size": len(data) if data else 0,
         "sha1": hashlib.sha1(data).hexdigest() if data else "",
         "path": "",
-        "location": location or "",
         "kind": kind,
         "usable": usable,
         "chosen": False,
-        "is_tracking": bool(is_tracking),
-        "is_signature": bool(is_signature),
-        "is_inline": bool(is_inline or cid),
         "cid": cid or "",
         "reason": reason or "",
         "alt": (alt or "")[:300],
         "title": (title or "")[:300],
-        "role": role or ("logo" if kind == "logo" else "candidate"),
+        "selection_role": role or ("logo" if kind == "logo" else "candidate"),
     }
     if place:
         row.update(place)
@@ -178,7 +173,7 @@ def _looks_image(name, data):
 
 
 def merge(*groups):
-    """Concatenate and de-duplicate image rows; a row with bytes beats metadata."""
+    """Concatenate and de-duplicate image rows; a row with `size` beats metadata."""
     out, index = [], {}
     for group in groups:
         for row in group or []:
@@ -188,13 +183,13 @@ def merge(*groups):
             if idx is None:
                 index[key] = len(out)
                 out.append(row)
-            elif not out[idx].get("bytes") and row.get("bytes"):
+            elif not out[idx].get("size") and row.get("size"):
                 out[idx] = row
     return out
 
 
 def apply_archive_paths(rows, archive_dir):
-    """Fill `path` (and missing bytes/dims) from the archived files, no network."""
+    """Fill `path` (and missing size/dims) from the archived files, no network."""
     if not archive_dir:
         return rows
     for row in rows:
@@ -204,20 +199,60 @@ def apply_archive_paths(rows, archive_dir):
         if not path or not Path(path).is_file():
             continue
         row["path"] = path
-        if not row.get("bytes"):
+        if not row.get("size"):
             try:
                 data = Path(path).read_bytes()
             except Exception:
                 continue
-            row["bytes"] = len(data)
+            row["size"] = len(data)
             row["sha1"] = row.get("sha1") or hashlib.sha1(data).hexdigest()
             w, h = extract._image_dims(data)
             if w and h:
                 row["width"], row["height"] = w, h
-                row["dims_source"] = "bytes"
                 if not row.get("kind") or row.get("kind") == "unknown":
-                    row["kind"] = extract._kind_from_bytes(data, row.get("location") or "")
+                    row["kind"] = extract._kind_from_bytes(data)
     return rows
+
+
+def _apply_saved(rows, saved):
+    """Keep only rows whose file really exists, with the archive's exact path."""
+    out = []
+    for row in rows or []:
+        hit = saved.get(row.get("name") or "")
+        if not hit:
+            continue
+        row["path"] = hit.get("path") or ""
+        row["size"] = int(hit.get("size") or 0)
+        row["sha1"] = hit.get("sha1") or row.get("sha1") or ""
+        out.append(row)
+    return out
+
+
+def _saved_extra(entries, source):
+    """Rows for files the archive saved without in-memory bytes (Drive/doc images)."""
+    try:
+        from msme.receive import placement
+    except Exception:
+        placement = None
+    out = []
+    for e in entries or []:
+        name = e.get("name") or ""
+        if not name:
+            continue
+        if source == "doc_embed":
+            place = placement.document(e.get("doc") or "", "", 1) if placement else {}
+            loc = "document"
+        else:
+            place = placement.linked(source, name) if placement else {}
+            loc = "linked"
+        row = _row(name, source, src=name, kind=e.get("kind") or "",
+                   width=int(e.get("width") or 0), height=int(e.get("height") or 0),
+                   data=b"", location=loc, place=place)
+        row["path"] = e.get("path") or ""
+        row["size"] = int(e.get("size") or 0)
+        row["sha1"] = e.get("sha1") or ""
+        out.append(row)
+    return out
 
 
 def build_all(model, *, files=None, media_kit=None, media_kit_source="drive",
@@ -226,31 +261,39 @@ def build_all(model, *, files=None, media_kit=None, media_kit_source="drive",
               asset_pics=None, asset_logos=None,
               drive_file_pics=None, drive_file_logos=None, onedrive_images=None,
               box_images=None, web_images=None, gallery_logos=None,
-              src_maps=None, archive_dir="", extra_rows=None):
-    """One call for the pipeline: every group -> one de-duplicated inventory."""
+              src_maps=None, archive_dir="", extra_rows=None,
+              saved=None, doc_images=None, drive_saved=None, doc_all_images=None):
+    """Build the stored-media rows from the archive manifest (D56).
+
+    Only files that were actually written to `images/` become rows: the manifest
+    `saved` (name -> path/size/sha1) is the single source of truth. No guessed
+    paths, no metadata-only rows.
+    """
     src_maps = src_maps or {}
     body_place = body_place or {}
+    saved = saved or {}
     rows = []
-    rows += media_collect_html(model)
-    rows += rows_from_map(files, "attachment", location="attachment")
-    rows += rows_from_map(body_pics, "body", src_map=src_maps.get("body"),
-                          location="body", place_map=body_place)
-    rows += rows_from_map(body_logos, "body", src_map=src_maps.get("body"),
-                          location="body", place_map=body_place)
-    rows += rows_from_map(asset_pics, "asset_link", src_map=src_maps.get("asset"))
-    rows += rows_from_map(asset_logos, "asset_link", src_map=src_maps.get("asset"))
-    rows += rows_from_map(drive_file_pics, "drive", src_map=src_maps.get("drive_file"))
-    rows += rows_from_map(drive_file_logos, "drive", src_map=src_maps.get("drive_file"))
-    rows += rows_from_map(onedrive_images, "onedrive")
-    rows += rows_from_map(box_images, "box")
-    rows += rows_from_map(web_images, "web", src_map=src_maps.get("web"))
-    rows += rows_from_map(gallery_logos, "gallery", location="body")
-    rows += rows_from_kit(media_kit, media_kit_source or "drive")
-    rows += rows_from_docs(doc_images_detail)
-    if extra_rows:
-        rows += list(extra_rows)
-    rows = merge(rows)
-    return apply_archive_paths(rows, archive_dir)
+    rows += _apply_saved(rows_from_map(files, "attachment", location="attachment"), saved)
+    rows += _apply_saved(rows_from_map(body_pics, "body", src_map=src_maps.get("body"),
+                                       location="body", place_map=body_place), saved)
+    rows += _apply_saved(rows_from_map(body_logos, "body", src_map=src_maps.get("body"),
+                                       location="body", place_map=body_place), saved)
+    rows += _apply_saved(rows_from_map(asset_pics, "asset_link",
+                                       src_map=src_maps.get("asset")), saved)
+    rows += _apply_saved(rows_from_map(asset_logos, "asset_link",
+                                       src_map=src_maps.get("asset")), saved)
+    rows += _apply_saved(rows_from_map(drive_file_pics, "drive",
+                                       src_map=src_maps.get("drive_file")), saved)
+    rows += _apply_saved(rows_from_map(drive_file_logos, "drive",
+                                       src_map=src_maps.get("drive_file")), saved)
+    rows += _apply_saved(rows_from_map(onedrive_images, "onedrive"), saved)
+    rows += _apply_saved(rows_from_map(box_images, "box"), saved)
+    rows += _apply_saved(rows_from_map(web_images, "web",
+                                       src_map=src_maps.get("web")), saved)
+    rows += _apply_saved(rows_from_map(gallery_logos, "gallery", location="body"), saved)
+    rows += _saved_extra(drive_saved, "drive")
+    rows += _saved_extra(doc_images, "doc_embed")
+    return rows
 
 
 def media_collect_html(model):

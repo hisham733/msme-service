@@ -44,7 +44,7 @@ class DiagramTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_every_table_and_column_is_in_the_dot(self):
-        self.assertEqual(len(self.schema), 22)
+        self.assertEqual(len(self.schema), 23)
         for table, columns in self.schema.items():
             self.assertIn(f"  {table} [shape=plaintext", self.dot)
             for col in columns:

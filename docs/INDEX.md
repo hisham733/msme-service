@@ -34,6 +34,10 @@ moving them would break the Report Manager, the Lab or verdict logging (`D4`, `D
 | `ARCHITECTURE.md` | historical whole-system architecture — keep as written (`D5`) |
 | `RECEIVE-STAGE.md` | **the single receive reference**: every stage with diagrams, caps, failure rules, five worked examples, and the stage trace (T-059/D48, 2026-11-21; `D49`) |
 | `DATABASE.md` | **the single database reference**: write path, 22-table catalogue with live counts, joins, full column map (`database-schema.svg/.png/.dot`), checklist contract, scopes, statuses, queries, gotchas, migrations and the full schema (`D50`, 2026-11-22) |
+| `DATABASE-COLUMNS.md` | **plain-language column/value dictionary**: every column of the core tables (esp. `email_image` / `email_links`) with meaning and an example, plus what each enum value means (`source`, `place_zone`, `link_type`, `selection_role`, …); `size` replaces `bytes` (`D55`); columns trimmed (`D57`) |
+| `EMAIL-IMAGE.md` | **`email_image` in one page**: every final column with its need and who uses it, exhaustive value options for `source`/`selection_role`/`kind`/`place_*`, the data that goes in each source, what `D57` removed, same-bytes/sha1, and the 1:1 folder rule (`D56`); table renamed (`D58`) |
+| `EMAIL-LINKS.md` | **`email_links` in one page**: every column, `link_type`/`link_role`/`source`/`scope`/`place_*` dictionaries, examples by situation, who writes/reads (all vs picked), gotchas, and what `D59` cleaned |
+| `EMAIL-FILES.md` | **`email_file` in one page**: archived non-image originals (PDF/DOCX/TXT/MD), columns, `kind`/`source` dictionaries, examples, who writes/reads, and the new-runs-only rule (`D60`) |
 | `CODE-MAP.md` | the `msme/` package layout and import rules (`D38`) |
 
 ### `filter/`
