@@ -345,5 +345,19 @@ flowchart LR
 
 ## Parked this turn
 
-- `docs/PREMERGE-CHECKLIST-2026-11-30.md` and `docs/MG_Partner/PREMERGE-CHECKLIST-2026-11-30.md` are
-  untracked duplicates; one can be removed/committed once MG confirms the canonical path.
+- ~~`docs/PREMERGE-CHECKLIST-2026-11-30.md` and `docs/MG_Partner/PREMERGE-CHECKLIST-2026-11-30.md` are
+  untracked duplicates~~ **resolved 2026-11-30:** canonical is `docs/MG_Partner/PREMERGE-CHECKLIST-2026-11-30.md`;
+  the `docs/`-root duplicate was removed.
+
+---
+
+## Update 2026-11-30 — MG's MERGE-DECISION acted on
+
+MG approved §3 and chose §2 Option A (`docs/MG_Partner/MERGE-DECISION-2026-11-30.md`).
+
+- **§3 done:** branch `hs/ruff-ci-fix-2026-11-30`; `ruff check` clean; compileall exit 0;
+  **360 tests OK (8 skipped)**; PR **#2** → `dev`: https://github.com/hisham733/msme-service/pull/2 ;
+  CI **pass** (28s): https://github.com/hisham733/msme-service/actions/runs/46381816089
+- **§2 Option A honoured:** PR opened but **not merged**; `origin/dev` (`996438c`) and `origin/main`
+  (`8d4b1cb`) are unchanged.
+- Full turn reply: `session-analysis/2026-11-30_S23_premerge-reply/4_lint-ci_ruff-fix.md`.
