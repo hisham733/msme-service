@@ -3,7 +3,6 @@
 Run: python3 -m unittest tests.test_gallery -v
 """
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path

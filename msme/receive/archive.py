@@ -140,7 +140,6 @@ def archive_email(model, article_text, article_name, email_images, email_origina
         Returns the absolute path. A repeated sha1 reuses the first file, so the
         folder never holds the same image twice; occurrence rows can share it.
         """
-        import hashlib
         name = _safe_name(name)
         sha = hashlib.sha1(data).hexdigest() if data else ""
         if sub == "images" and sha and sha in sha1_to_path:

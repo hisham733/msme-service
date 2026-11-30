@@ -4,9 +4,9 @@ The API key comes from .env (never code, never logs). The exact model id is a co
 (MG supplies it with the key — 'Deepseek Flash 4.1 direct api from DS provider'). For tests, the
 caller can inject a fake call_llm.
 """
-import urllib.request
 import json as jsonlib
 import shutil
+import urllib.request
 from pathlib import Path
 
 from . import usage

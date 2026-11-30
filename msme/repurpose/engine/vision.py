@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from msme import paths
+
 from . import usage
 from .config import api_key
 

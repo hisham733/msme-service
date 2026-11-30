@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from msme import config
-from msme.receive import collect, extract, pipeline, web_fetch
+from msme.receive import collect, extract, web_fetch
 
 
 def _png(width, height):

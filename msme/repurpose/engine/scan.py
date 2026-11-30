@@ -120,6 +120,7 @@ def select_queue(cfg, folder=None, folders=None, all_folders=False):
 if __name__ == "__main__":
     import argparse
     import json
+
     from .config import load_config
     ap = argparse.ArgumentParser(description="Scan receive folders -> work queue")
     ap.add_argument("--folder"); ap.add_argument("--folders"); ap.add_argument("--all", action="store_true")

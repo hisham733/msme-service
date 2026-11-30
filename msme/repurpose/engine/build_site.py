@@ -238,6 +238,7 @@ def _seed_fonts(dlw: Path) -> None:
 def build_all(cfg):
     """Render every validated release folder into DLW\\articles + copy its images into DLW\\images."""
     import shutil
+
     from . import scan
     root = Path(cfg["email_articles_root"]); root = root if root.is_absolute() else (Path(__file__).resolve().parent.parent / root)
     dlw = Path(cfg["dlw_root"]); dlw = dlw if dlw.is_absolute() else (Path(__file__).resolve().parent.parent / dlw)

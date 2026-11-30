@@ -4,7 +4,6 @@ Run: python3 -m unittest tests.test_google_oauth -v
 """
 import io
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path

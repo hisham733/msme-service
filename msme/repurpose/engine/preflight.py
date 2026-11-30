@@ -20,8 +20,9 @@ import json
 import sys
 from pathlib import Path
 
-from . import scan
 from msme import paths
+
+from . import scan
 from .config import intake_cfg, load_config
 
 MIN_TEXT_CHARS = 200

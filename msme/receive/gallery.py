@@ -39,7 +39,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from msme import config, paths
+from msme import config
 
 _TIER_SCORE = {1: 100, 2: 95, 3: 90, 4: 85, 5: 80}
 _AMBIGUITY_WINDOW = 10

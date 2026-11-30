@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import build_database_diagram as diagram  # noqa: E402
+
 from msme import config, db  # noqa: E402
 
 

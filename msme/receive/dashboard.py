@@ -44,8 +44,15 @@ from pydantic import BaseModel
 from msme import auth, config, connection_test, cost, creds, db, google_oauth, paths, settings_store
 from msme.filtering import filter as filter_judge
 from msme.filtering import filter_log
-from msme.receive import (editor_data, email_link, gmail, pipeline, receive_queue,
-                          webhook_gmail, workflow_lab)
+from msme.receive import (
+    editor_data,
+    email_link,
+    gmail,
+    pipeline,
+    receive_queue,
+    webhook_gmail,
+    workflow_lab,
+)
 
 app = FastAPI(title="MSME Newsbot Dashboard")
 app.include_router(workflow_lab.router)

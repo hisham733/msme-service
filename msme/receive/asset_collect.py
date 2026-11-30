@@ -22,8 +22,7 @@ import hashlib
 from pathlib import Path
 
 from msme import config
-from msme.receive import extract
-from msme.receive import media_index
+from msme.receive import extract, media_index
 
 
 def _is_vector(name, data):

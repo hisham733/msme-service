@@ -14,12 +14,12 @@
 """In-process repurpose runner: the engine, one article at a time."""
 import json
 import threading
-import time
 from datetime import datetime, timezone
 
 from msme import config, db, paths, settings_store
 from msme.repurpose.engine import config as engine_config
-from msme.repurpose.engine import manifest, run as engine_run, scan
+from msme.repurpose.engine import manifest, scan
+from msme.repurpose.engine import run as engine_run
 
 _LOCK = threading.Lock()
 _THREAD = None

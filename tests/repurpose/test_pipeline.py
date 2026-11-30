@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 
 from msme.repurpose.engine import build_site, validate
-from msme.repurpose.engine.parser import load_draft
 from msme.repurpose.engine.config import ROOT
+from msme.repurpose.engine.parser import load_draft
 
 COLD_RUN = Path(__file__).resolve().parent / "fixtures" / "cold-run"
 N01_FOLDER = ROOT / "Files_from_MSME" / "Email_Articles" / "PHOTOS - LAUNCH OF MALAYSIAS NEXT GENERATION OF SEMICONDUCTOR INNOVATIONS"
@@ -30,7 +30,6 @@ SKIP_CLIENT = "client release text/images not present (export or CI) — run on 
 
 def fixture_folder(source_folder: Path, draft_file: str, base: Path, name: str = "release") -> Path:
     """Build a deterministic release-folder fixture from a real folder + its cold-run draft."""
-    import shutil
     folder = base / name
     (folder / "images").mkdir(parents=True, exist_ok=True)
     for md in source_folder.glob("*.md"):

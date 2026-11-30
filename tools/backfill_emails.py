@@ -30,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from msme import creds, db
-from msme.receive import gmail, normalize
+from msme.receive import normalize
 
 
 def _iso_date(raw):

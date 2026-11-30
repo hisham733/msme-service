@@ -29,6 +29,7 @@ from collections import Counter
 from pathlib import Path
 
 from msme import paths
+
 from .config import load_config
 from .scan import find_images, find_release_text
 
@@ -174,7 +175,7 @@ def dedupe_perceptual(cands: list[dict], threshold: float = 0.96) -> list[dict]:
         from tools.imgtruth import fingerprint, similarity
     except Exception:  # noqa: BLE001
         try:
-            from ..tools.imgtruth import fingerprint, similarity   # type: ignore
+            from ..tools.imgtruth import fingerprint, similarity  # type: ignore
         except Exception:  # noqa: BLE001
             return cands
     keep, prints = [], []

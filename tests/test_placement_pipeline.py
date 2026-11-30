@@ -11,18 +11,17 @@ from pathlib import Path
 from unittest.mock import patch
 
 from msme import config, db, llm, settings_store
-from msme.receive.workflow_lab import _png
 from msme.receive import (
     checklist,
     collect,
     decide,
-    drive_fetch,
     extract,
     gmail,
     library_update,
     pipeline,
     verify,
 )
+from msme.receive.workflow_lab import _png
 
 ARTICLE = "For immediate release\n\n" + ("Kuala Lumpur — the company announced a new export programme. " * 12)
 VERDICT = {

@@ -126,7 +126,6 @@ def _strip_version(name):
 
 
 def reconcile(apply=False):
-    import re
     root = Path(config.LOCAL_ARCHIVE_DIR)
     fmap = _folder_message_map()
     smap = _subject_map()

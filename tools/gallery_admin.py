@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from msme import config, paths
+from msme import config
 from msme.receive import gallery
 
 
